@@ -40,7 +40,11 @@ import {
 } from "lucide-react";
 import { getDentistsApi, saveDentistScheduleApi, getDentistScheduleApi } from "../../api/users";
 import { getPatientRecordsApi } from "../../api/patients";
-import { getMyPatientsApi, getDentistEarningsApi} from "../../api/appointments";
+import {
+  getMyPatientsApi,
+  getDentistEarningsApi,
+  getPatientVisitSummaryApi
+} from "../../api/appointments";
 import { getLeaveRequestsApi, updateLeaveRequestApi } from "../../api/leaveRequest";
 import
 {
@@ -57,6 +61,7 @@ import {
 }
 from "../../api/files";
 import { supabase } from "../../lib/supabase";
+import { useNotifications } from "../../Context/NotificationContext";
 
 const LEAVE_ICON = {
   "Sick Leave": HeartPulse,
@@ -69,6 +74,12 @@ const LEAVE_ICON = {
 
 function Dentists() 
 {
+    const { refreshNotifications } = useNotifications();
+    const [loadingDentists, setLoadingDentists] = useState(true);
+    const [loadingDentist, setLoadingDentist] = useState(false);
+    const [dentistError, setDentistError] = useState("");
+    const [listError, setListError] = useState("");
+    const selectingDentist = useRef(false);
     const [dentists, setDentists]       = useState([]);
     const [myPatients, setMyPatients] = useState([]);
     const [selected, setSelected]       = useState(null);
@@ -85,6 +96,12 @@ function Dentists()
     const [ showTreatmentModal, setShowTreatmentModal ] = useState(false);
     const [selectedRecordPatient, setSelectedRecordPatient] = useState(null);
     const [patientRecords, setPatientRecords] = useState([]);
+
+    const [patientVisitSummary, setPatientVisitSummary] =
+      useState(null);
+
+    const [visitSummaryError, setVisitSummaryError] =
+      useState("");
     const [requestAction, setRequestAction] = useState({});
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [earnings, setEarnings] = useState([]);
@@ -284,6 +301,8 @@ async function handleLeaveAction(
       result
     );
 
+    refreshNotifications();
+
     const leaveResponse =
       await getLeaveRequestsApi(
         selectedDentist.id
@@ -396,7 +415,39 @@ async function handleViewRecord(
 {
   setSelectedRecordPatient(patient);
 
-  setRecordTab("info");
+setRecordTab("info");
+
+setPatientVisitSummary(null);
+setVisitSummaryError("");
+
+if (!patient.is_guest)
+{
+  try
+  {
+    const summary =
+      await getPatientVisitSummaryApi(patient.id);
+
+    if (!summary.success)
+    {
+      throw new Error(
+        "Unable to retrieve visit summary."
+      );
+    }
+
+    setPatientVisitSummary(summary);
+  }
+  catch (error)
+  {
+    console.error(
+      "Visit summary error:",
+      error.message
+    );
+
+    setVisitSummaryError(
+      "Unable to load visit summary."
+    );
+  }
+}
 
   try
   {
@@ -828,17 +879,13 @@ async function loadTemplates()
 
 async function loadDentists()
 {
+  setLoadingDentists(true);
+  setListError("");
   try
   {
     const response =
       await getDentistsApi();
 
-    console.table(
-    response.dentists.map(d => ({
-    name: `${d.first_name} ${d.last_name}`,
-    branch: d.branch_id
-  }))
-);
 
     setDentists(
       response.dentists || []
@@ -847,7 +894,9 @@ async function loadDentists()
   catch(error)
   {
     console.error(error);
+    setListError("Unable to load dentists.");
   }
+  finally { setLoadingDentists(false); }
 }
     const selectedDentist = dentists.find(d => d.id === selected);
 
@@ -868,6 +917,12 @@ async function loadDentists()
 
     async function handleSelectDentist(id)
 {
+    if (selectingDentist.current) return;
+    selectingDentist.current = true;
+    setLoadingDentist(true);
+    setDentistError("");
+    try {
+
     setSelected(id);
     setActiveTab("overview");
     setSidebarOpen(false);
@@ -950,6 +1005,7 @@ setLeaveRequests(
     catch(error)
     {
         console.error(error);
+        setDentistError("Unable to load dentist details. Select the dentist again to retry.");
     }
 
     const scheduleResponse =
@@ -1045,8 +1101,15 @@ if(scheduleResponse.hours?.length)
 
   setWorkingHours(hours);
 }
-}
 
+    } catch (error) {
+      console.error(error);
+      setDentistError("Unable to load dentist details. Select the dentist again to retry.");
+    } finally {
+      selectingDentist.current = false;
+      setLoadingDentist(false);
+    }
+}
 
     const STATUS_COLOR = 
     {
@@ -1294,54 +1357,30 @@ const displayedBillingDocuments =
     return (
         <div className="dentists-root">
 
-            <button className="sidebar-toggle" onClick={() => setSidebarOpen((o) => !o)} aria-label="Toggle dentist list">
-                {sidebarOpen ? "✕" : (
-                  <>
-                    <Stethoscope size={18} /> Dentists
-                  </>
-                )}
-            </button>
-
-            {sidebarOpen && (
-                <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
-            )}
-
-            <aside className={`dentists-sidebar${sidebarOpen ? " sidebar-open" : ""}`}>
-
-                <div className="sidebar-header">
-                    <h1 className="sidebar-title">
-                        <span><Stethoscope size={20} /></span> Dentists
-                    </h1>
+            <div className="dentists-mobile-bar">
+              <button className="dentists-sidebar-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open dentist list"><Stethoscope size={18} /> Dentists</button>
+            </div>
+            <div className="dentists-inner">
+            {sidebarOpen && <div className="dentists-sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+            <aside className={`dentists-sidebar${sidebarOpen ? " dentists-sidebar-open" : ""}`}>
+                <div className="dentists-sidebar-header">
+                    <h1 className="dentists-sidebar-title"><Stethoscope size={20} /> Dentists</h1>
+                    <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="dentists-branch-select" aria-label="Filter by branch">
+                      <option value="All">All Branches</option>
+                      <option value="Hagonoy">Hagonoy</option>
+                      <option value="Paombong">Paombong</option>
+                    </select>
+                    <button className="dentists-sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close dentist list">✕</button>
                 </div>
-                <div className="branch-filter-wrap">
-  <select
-    value={branchFilter}
-    onChange={(e) =>
-      setBranchFilter(
-        e.target.value
-      )
-    }
-    className="branch-filter"
-  >
-    <option value="All">
-      All Branches
-    </option>
-
-    <option value="Hagonoy">
-      Hagonoy
-    </option>
-
-    <option value="Paombong">
-      Paombong
-    </option>
-  </select>
-</div>
                 <div className="sidebar-search-wrap">
                     <span className="search-icon"><Search size={18} /></span>
-                    <input className="search-input" placeholder="Search dentist or specialty…" value={search} onChange={(e) => setSearch(e.target.value)}/>
+                    <input className="search-input" placeholder="Search Dentists" value={search} onChange={(e) => setSearch(e.target.value)}/>
                 </div>
 
                 <ul className="dentist-list">
+                    {loadingDentists && <li className="dentists-merge-loading" role="status">Loading dentists…</li>}
+                    {!loadingDentists && listError && <li className="dentists-empty-list" role="alert">{listError}</li>}
+                    {!loadingDentists && !listError && filtered.length === 0 && <li className="dentists-empty-list">No dentists found.</li>}
                     {filtered.map((d) => (
                         <li key={d.id} className={`dentist-item ${selected === d.id ? "dentist-item-selected" : ""}`} onClick={() => handleSelectDentist(d.id)}>
                             <div className="dentist-avatar">
@@ -1377,6 +1416,10 @@ const displayedBillingDocuments =
                         <div className="empty-icon"><Stethoscope size={32} /></div>
                         <p>Select a dentist to view their profile</p>
                     </div>
+                ) : loadingDentist ? (
+                    <div className="dentists-merge-loading" role="status">Loading dentist details…</div>
+                ) : dentistError ? (
+                    <div className="dentists-detail-empty" role="alert">{dentistError}</div>
                 ) : (
                     <div className="detail-content">
 
@@ -1431,6 +1474,7 @@ const displayedBillingDocuments =
                         <div className="detail-tabs">
                             {[
                             { key: "overview", label: "Overview", Icon: LayoutDashboard },
+                            { key: "info", label: "Info", Icon: UserRound },
                             { key: "patients", label: "Patients", Icon: UsersRound },
                             { key: "schedule", label: "Schedule", Icon: CalendarDays },
                             { key: "forms", label: "Forms", Icon: FileText }
@@ -1445,6 +1489,96 @@ const displayedBillingDocuments =
                             </button>
                           ))}
                         </div>
+
+              {activeTab === "info" && (
+                <div className="dentists-tab-panel">
+
+                  <div className="dentists-info-section-card">
+                    <div className="dentists-info-section-title">
+                      Personal Information
+                    </div>
+                    <div className="dentists-info-grid">
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Full Name</span>
+                        <span className="dentists-info-value">{`${selectedDentist.last_name}, ${selectedDentist.first_name}${selectedDentist.middle_name ? " " + selectedDentist.middle_name : ""}` || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Birthdate</span>
+                        <span className="dentists-info-value">{selectedDentist.birthdate || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Sex</span>
+                        <span className="dentists-info-value">{selectedDentist.sex || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field dentists-info-field-wide">
+                        <span className="dentists-info-label">Address</span>
+                        <span className="dentists-info-value">{selectedDentist.address || "—"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="dentists-info-section-card">
+                    <div className="dentists-info-section-title">
+                      Employment Information
+                    </div>
+                    <div className="dentists-info-grid">
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Position</span>
+                        <span className="dentists-info-value">{selectedDentist.position || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Employee ID</span>
+                        <span className="dentists-info-value dentists-info-mono">{selectedDentist.employee_id || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Date Hired</span>
+                        <span className="dentists-info-value">{selectedDentist.date_hired || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Employment Status</span>
+                        <span className="dentists-info-value">{selectedDentist.employment_status || "—"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="dentists-info-section-card">
+                    <div className="dentists-info-section-title">
+                      Professional Information
+                    </div>
+                    <div className="dentists-info-grid">
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">PRC License Number</span>
+                        <span className="dentists-info-value dentists-info-mono">{selectedDentist.prc_license_number || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Specialization</span>
+                        <span className="dentists-info-value">{selectedDentist.specialization || "—"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="dentists-info-section-card">
+                    <div className="dentists-info-section-title">
+                      Account Information
+                    </div>
+                    <div className="dentists-info-grid">
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Username</span>
+                        <span className="dentists-info-value dentists-info-mono">{selectedDentist.username || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Email</span>
+                        <span className="dentists-info-value">{selectedDentist.email || "—"}</span>
+                      </div>
+                      <div className="dentists-info-field">
+                        <span className="dentists-info-label">Contact Number</span>
+                        <span className="dentists-info-value dentists-info-mono">{selectedDentist.contact_number || "—"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+              )}
 
                         {activeTab === "overview" && (
   <div className="tab-panel">
@@ -1499,48 +1633,65 @@ const displayedBillingDocuments =
         </div>
       </div>
     </div>
-          <div className="section-card">
+  <div className="section-card commission-section">
 
-    <h3 className="section-title">
-        <Wallet size={18} style={{ display: "inline-block", verticalAlign: "middle", marginRight: 6 }} />
-        Commission Breakdown
-        <table className="commission-table">
-<thead>
-<tr>
-<th className="date-col">Date</th>
-<th className="patient-col">Patient</th>
-<th className="procedure-col">Treatment</th>
-<th className="earnings-col">Amount</th>
-<th className="commission-col">Commission</th>
-</tr>
-</thead>
+  <h3 className="section-title">
+    <Wallet size={18} />
+    Commission Breakdown
+  </h3>
 
-<tbody>
-{earnings.map(row => (
+  <div className="commission-table-wrap">
+    <table className="commission-table">
 
-<tr key={`${row.patient_name}-${row.appointment_date}`}>
+      <thead>
+        <tr>
+          <th className="date-col">Date</th>
+          <th className="patient-col">Patient</th>
+          <th className="procedure-col">Treatment</th>
+          <th className="earnings-col">Amount</th>
+          <th className="commission-col">Commission</th>
+        </tr>
+      </thead>
 
-<td>{row.appointment_date}</td>
+      <tbody>
+        {earnings.length === 0 ? (
+          <tr>
+            <td colSpan={5} className="commission-empty">
+              No commission records yet.
+            </td>
+          </tr>
+        ) : (
+          earnings.map(row => (
+            <tr key={`${row.patient_name}-${row.appointment_date}`}>
 
-<td className="patient-col">{row.patient_name}</td>
+              <td className="date-col">
+                {row.appointment_date}
+              </td>
 
-<td className="procedure-col">{row.treatments}</td>
+              <td className="patient-col">
+                {row.patient_name}
+              </td>
 
-<td className="earnings-col">
-₱{Number(row.earnings).toLocaleString()}
-</td>
+              <td className="procedure-col">
+                {row.treatments}
+              </td>
 
-<td className="commission-col">
-₱{Number(row.commission).toLocaleString()}
-</td>
+              <td className="earnings-col">
+                ₱{Number(row.earnings).toLocaleString()}
+              </td>
 
-</tr>
+              <td className="commission-col">
+                ₱{Number(row.commission).toLocaleString()}
+              </td>
 
+            </tr>
+          ))
+        )}
+      </tbody>
 
-))}
-</tbody>
-</table>
-    </h3>
+    </table>
+  </div>
+
 </div>
 
   </div>
@@ -1749,61 +1900,108 @@ selectedRecordPatient && (
 
 </div>
 
-        <div className="record-stats">
+<h3 className="record-summary-title">
+  Dental Visit Summary
+</h3>
 
-<div className="record-stat">
-
-<div className="record-stat-icon">
-  <Stethoscope size={22} />
-</div>
-
-<div>
-
-<h4>Total Visits</h4>
-
-<p>{patientRecords.length}</p>
-
-</div>
-
-</div>
-
-<div className="record-stat">
-
-<div className="record-stat-icon">
-  <CalendarDays size={22} />
-</div>
-
-<div>
-
-<h4>Last Visit</h4>
-
-<p>
-{patientRecords[0]?.record_date || "--"}
+<p className="record-summary-description">
+  Completed appointments across all clinic branches.
 </p>
 
-</div>
+{selectedRecordPatient.is_guest ? (
 
-</div>
+  <p className="record-summary-message">
+    Visit summary is available for registered patients.
+  </p>
 
-<div className="record-stat">
+) : visitSummaryError ? (
 
-<div className="record-stat-icon">
-  <Syringe size={22} />
-</div>
+  <p className="record-summary-message">
+    {visitSummaryError}
+  </p>
 
-<div>
+) : !patientVisitSummary ? (
 
-<h4>Latest Treatment</h4>
+  <p className="record-summary-message">
+    Loading visit summary...
+  </p>
 
-<p>
-{patientRecords[0]?.treatment_name || "--"}
-</p>
+) : (
 
-</div>
+  <div className="record-stats">
 
-</div>
+    <div className="record-stat">
 
-</div>
+      <div className="record-stat-icon">
+        <Stethoscope size={22} />
+      </div>
+
+      <div>
+        <h4>Total Visits</h4>
+
+        <p className="record-visit-count">
+          {patientVisitSummary.totalVisits}
+        </p>
+
+        <small>
+          Completed appointments
+        </small>
+      </div>
+
+    </div>
+
+    <div className="record-stat">
+
+      <div className="record-stat-icon">
+        <CalendarDays size={22} />
+      </div>
+
+      <div>
+        <h4>Last Visit</h4>
+
+        <p>
+          {patientVisitSummary.lastVisit
+            ? new Date(
+                `${patientVisitSummary.lastVisit}T00:00:00`
+              ).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+              })
+            : "No visits yet"}
+        </p>
+
+        <small>
+          Most recent completed visit
+        </small>
+      </div>
+
+    </div>
+
+    <div className="record-stat">
+
+      <div className="record-stat-icon">
+        <Syringe size={22} />
+      </div>
+
+      <div>
+        <h4>Latest Treatment</h4>
+
+        <p>
+          {patientVisitSummary.latestTreatment ||
+            "No treatment recorded"}
+        </p>
+
+        <small>
+          Most recent performed services
+        </small>
+      </div>
+
+    </div>
+
+  </div>
+
+)}
 
       </>
 
@@ -1880,7 +2078,9 @@ Others
 </div>
 
 <button
-className="archive-toggle-btn"
+className={`archive-toggle-btn ${
+  showArchivedMedical ? "archive-toggle-active" : ""
+}`}
 onClick={()=>
 setShowArchivedMedical(
 !showArchivedMedical
@@ -2129,7 +2329,9 @@ Archive
     </div>
 
     <button
-      className="archive-toggle-btn"
+      className={`archive-toggle-btn ${
+        showArchivedBilling ? "archive-toggle-active" : ""
+      }`}
       onClick={() =>
         setShowArchivedBilling(
           !showArchivedBilling
@@ -3231,6 +3433,7 @@ showRemarkModal && (
 )}
 
             </main>
+            </div>
         </div>
     );
 }

@@ -1,91 +1,72 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, Database, Inbox, Users } from "lucide-react";
 import { useAuth } from "../Context/AuthContext";
-import { getAppointmentStatsApi, getBalancesApi } from "../api/appointments";
+import { useNotifications } from "../Context/NotificationContext";
 import "../styles/dashboard.css";
 
 function Dashboard() {
   const navigate = useNavigate();
   const { permissions = {} } = useAuth();
-  const [stats, setStats] = useState({
-    scheduled: 0,
-    pendingVerification: 0,
-  });
-  const [patientsWithBalance, setPatientsWithBalance] = useState([]);
+  const { counts } = useNotifications();
 
-  const can = (module, action = "view") => permissions[module]?.includes(action);
-
-  useEffect(() => {
-    async function loadDashboardBadges() {
-      try {
-        const [statsResponse, balancesResponse] = await Promise.all([
-          getAppointmentStatsApi("week", "All"),
-          getBalancesApi("All"),
-        ]);
-
-        setStats(statsResponse.stats || {});
-        setPatientsWithBalance(balancesResponse.patients || []);
-      } catch (error) {
-        console.error("Dashboard badges failed:", error);
-      }
-    }
-
-    loadDashboardBadges();
-  }, []);
+const can = (module, action = "view") =>
+  permissions[module]?.includes(action);
 
   const cards = useMemo(() => [
-    {
-      id: "calendar",
-      title: "Calendar",
-      icon: CalendarDays,
-      to: "/calendar",
-      className: "dashboard-tile-blue",
-      badge: stats.pendingVerification || stats.scheduled || 0,
-      module: "calendar",
-    },
-    {
-      id: "users",
-      title: "Users",
-      icon: Users,
-      to: "/users",
-      className: "dashboard-tile-indigo",
-      module: "users",
-    },
-    {
-      id: "payments",
-      title: "Payments",
-      icon: CreditCard,
-      to: "/payments",
-      className: "dashboard-tile-teal",
-      badge: patientsWithBalance.length,
-      module: "payments",
-    },
-    {
-      id: "reports",
-      title: "Reports",
-      icon: BarChart3,
-      to: "/reports",
-      className: "dashboard-tile-navy",
-      module: "reports",
-    },
-    {
-      id: "system",
-      title: "System Data",
-      icon: Database,
-      to: "/system",
-      className: "dashboard-tile-gold",
-      module: "system",
-    },
-    {
-      id: "inbox",
-      title: "Inbox",
-      icon: Inbox,
-      to: "/inbox",
-      className: "dashboard-tile-coral",
-      module: "inbox",
-    },
-  ], [patientsWithBalance.length, stats.pendingVerification, stats.scheduled]);
+  {
+    id: "calendar",
+    title: "Calendar",
+    icon: CalendarDays,
+    to: "/calendar",
+    className: "dashboard-tile-blue",
+    badge: counts.calendar,
+    module: "calendar",
+  },
+  {
+    id: "users",
+    title: "Users",
+    icon: Users,
+    to: "/users",
+    className: "dashboard-tile-indigo",
+    badge: counts.users,
+    module: "users",
+  },
+  {
+    id: "payments",
+    title: "Payments",
+    icon: CreditCard,
+    to: "/payments",
+    className: "dashboard-tile-teal",
+    badge: counts.payments,
+    module: "payments",
+  },
+  {
+    id: "reports",
+    title: "Reports",
+    icon: BarChart3,
+    to: "/reports",
+    className: "dashboard-tile-navy",
+    module: "reports",
+  },
+  {
+    id: "system",
+    title: "System Data",
+    icon: Database,
+    to: "/system",
+    className: "dashboard-tile-gold",
+    module: "system",
+  },
+  {
+    id: "inbox",
+    title: "Inbox",
+    icon: Inbox,
+    to: "/inbox",
+    className: "dashboard-tile-coral",
+    badge: counts.inbox,
+    module: "inbox",
+  },
+], [counts]);
 
   const visibleCards = cards.filter((card) => can(card.module));
 

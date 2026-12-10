@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { supabase } from "../supabase.js";
 
+
 export const fileRoutes =
 new Elysia({
   prefix: "/files"

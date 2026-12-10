@@ -18,9 +18,16 @@ async ({ query, set }) =>
 } = query;
 
     let appointmentQuery =
-      supabase
-        .from("appointments")
-        .select("*");
+  supabase
+    .from("appointments")
+    .select(`
+      *,
+      dentist:users!appointments_dentist_id_fkey (
+        full_name,
+        first_name,
+        last_name
+      )
+    `);
 
     if(from)
     {
@@ -183,8 +190,8 @@ const normalizeContact = (contact) => {
 };
 
 const isValidAppointment = (appointment) =>
-  !["cancelled", "rejected"].includes(
-    String(appointment.status || "").toLowerCase()
+  ["scheduled", "completed"].includes(
+    String(appointment.status || "").trim().toLowerCase()
   );
 
 const getPatientKey = (appointment) => {
@@ -218,8 +225,35 @@ const historyByPatient = new Map();
     historyByPatient.get(key).push(appointment);
   });
 
+const normalizeAppointmentTime = (time) => {
+  const value = String(time || "").trim();
+
+  const match = value.match(
+    /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i
+  );
+
+  if (!match) return "00:00:00";
+
+  let hours = Number(match[1]);
+  const minutes = match[2];
+  const seconds = match[3] || "00";
+  const period = match[4]?.toUpperCase();
+
+  if (period) {
+    hours = hours % 12;
+
+    if (period === "PM") {
+      hours += 12;
+    }
+  }
+
+  return `${String(hours).padStart(2, "0")}:${minutes}:${seconds}`;
+};
+
 const getAppointmentOrder = (appointment) =>
-  `${appointment.appointment_date || ""}T${appointment.appointment_time || "00:00:00"}`;
+  `${appointment.appointment_date || ""}T${normalizeAppointmentTime(
+    appointment.appointment_time
+  )}`;
 
 const rebookedCount = filteredAppointments.filter(
   (appointment) => {
@@ -232,16 +266,17 @@ const rebookedCount = filteredAppointments.filter(
     const currentOrder = getAppointmentOrder(appointment);
 
     return history.some((previous) =>
-      previous.id !== appointment.id &&
-      (
-        getAppointmentOrder(previous) < currentOrder ||
-        (
-          getAppointmentOrder(previous) === currentOrder &&
-          String(previous.created_at || "") <
-            String(appointment.created_at || "")
-        )
-      )
-    );
+  previous.id !== appointment.id &&
+  String(previous.status || "").trim().toLowerCase() === "completed" &&
+  (
+    getAppointmentOrder(previous) < currentOrder ||
+    (
+      getAppointmentOrder(previous) === currentOrder &&
+      String(previous.created_at || "") <
+        String(appointment.created_at || "")
+    )
+  )
+);
   }
 ).length;
 
@@ -267,10 +302,18 @@ filteredAppointments.map(
       appointment.guest_name,
 
     clinic:
-      appointment.branch_id,
+  (appointment.branch_id || "")
+    .trim()
+    .replace(/\b\w/g, char => char.toUpperCase()) ||
+  "—",
 
     associate:
-      appointment.dentist_id,
+    appointment.dentist?.full_name?.trim() ||
+    [
+      appointment.dentist?.first_name,
+      appointment.dentist?.last_name
+    ].filter(Boolean).join(" ") ||
+    "Unknown Dentist",
 
     reason:
       appointment.reason_for_visit,
@@ -738,15 +781,25 @@ filteredAppointments.map(
         );
 
     return {
-      success: true,
+  success: true,
 
-      billingAmount,
+  billingAmount,
 
-      collectionAmount,
+  billingCount:
+    filteredAppointments.length,
 
-      expenseAmount,
+  collectionAmount,
 
-      billAmount,
+  collectionCount:
+    filteredAppointments.filter(
+      appointment =>
+        Number(appointment.amount_paid || 0) > 0 &&
+        appointment.status !== "cancelled"
+    ).length,
+
+  expenseAmount,
+
+  billAmount,
 
       expenseCount:
         filteredExpenses

@@ -37,10 +37,10 @@ async ({ query, set }) =>
 )
   {
     dbQuery =
-      dbQuery.eq(
-        "branch_id",
-        clinic
-      );
+  dbQuery.ilike(
+    "branch_id",
+    clinic.trim()
+  );
   }
 
   if (from)
@@ -612,17 +612,34 @@ async ({ query, set }) =>
         );
     }
 
-    if(
-      status &&
-      status !== "All"
-    )
-    {
-      queryBuilder =
-        queryBuilder.eq(
-          "status",
-          status.toLowerCase()
-        );
-    }
+    if (
+  status &&
+  status !== "All"
+)
+{
+  const normalizedStatus =
+    status.trim().toLowerCase();
+
+  if (
+    normalizedStatus === "cancelled" ||
+    normalizedStatus === "rejected"
+  )
+  {
+    queryBuilder =
+      queryBuilder.in(
+        "status",
+        ["cancelled", "rejected"]
+      );
+  }
+  else
+  {
+    queryBuilder =
+      queryBuilder.eq(
+        "status",
+        normalizedStatus
+      );
+  }
+}
 
     if(from)
     {
@@ -664,28 +681,45 @@ async ({ query, set }) =>
     }
 
     let appointments =
-      (data || []).map(item => ({
-        dateTime:
-          `${item.appointment_date || ""} ${item.appointment_time || ""}`,
+  (data || []).map(item => ({
+    dateTime:
+      `${item.appointment_date || ""} ${item.appointment_time || ""}`,
 
-        patient:
-          item.guest_name || "Guest",
+    patient:
+      item.guest_name || "Guest",
 
-        clinic:
-          item.branch_id || "-",
+    clinic:
+      item.branch_id || "-",
 
-        associate:
-          item.dentist_id || "-",
+    associate:
+      item.dentist_id || "-",
 
-        reason:
-          item.reason_for_visit || "-",
+    reason:
+      item.reason_for_visit || "-",
 
-        status:
-        item.status === "cancelled" &&
-        item.rejection_reason
+    status:
+      item.status === "cancelled" &&
+      item.rejection_reason
         ? "rejected"
         : item.status
-    }));
+  }));
+
+// Filter using the final report status
+if (
+  status &&
+  status !== "All"
+)
+{
+  const normalizedStatus =
+    status.trim().toLowerCase();
+
+  appointments =
+    appointments.filter(row =>
+      String(row.status || "")
+        .trim()
+        .toLowerCase() === normalizedStatus
+    );
+}
 
     if(patient)
     {

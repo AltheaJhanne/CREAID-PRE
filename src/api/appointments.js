@@ -348,3 +348,34 @@ export const getDentistScheduleApi = async (dentistId) => {
 
   return response.data;
 };
+
+// GET REGISTERED PATIENT VISIT SUMMARY
+export async function getPatientVisitSummaryApi(
+  patientId
+)
+{
+  const {
+    data: { session },
+    error
+  } = await supabase.auth.getSession();
+
+  if (error || !session?.access_token)
+  {
+    throw new Error(
+      "Your session has expired. Please log in again."
+    );
+  }
+
+  const response =
+    await axios.get(
+      `${API_URL}/appointments/patients/${patientId}/visit-summary`,
+      {
+        headers: {
+          Authorization:
+            `Bearer ${session.access_token}`
+        }
+      }
+    );
+
+  return response.data;
+};

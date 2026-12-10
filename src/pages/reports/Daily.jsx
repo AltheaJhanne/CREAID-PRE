@@ -22,24 +22,34 @@ function StatusCapsule({ status, type = "appointment" }) {
     .toLowerCase();
 
   const labels = {
-    downpayment_paid: "Downpayment",
-    paid: "Paid",
-    scheduled: "Scheduled",
-    completed: "Completed",
-    pending: "Pending",
-    cancelled: "Cancelled",
-    rejected: "Rejected"
-  };
+  downpayment_paid: "Downpayment",
+  paid: "Paid",
+  scheduled: "Scheduled",
+  completed: "Completed",
+  pending: "Pending",
+  pending_payment: "Pending Payment",
+  pending_verification: "Pending Verification",
+  cancelled: "Cancelled",
+  rejected: "Rejected",
+  noshow: "No Show",
+  no_show: "No Show",
+  refunded: "Refunded"
+};
 
   const colors = {
-    completed: "#15803d",
-    paid: "#15803d",
-    scheduled: "#2563eb",
-    pending: "#64748b",
-    downpayment_paid: "#d97706",
-    cancelled: "#dc2626",
-    rejected: "#dc2626"
-  };
+  completed: "#15803d",
+  paid: "#15803d",
+  scheduled: "#2563eb",
+  pending: "#64748b",
+  pending_payment: "#d97706",
+  pending_verification: "#7c3aed",
+  downpayment_paid: "#d97706",
+  cancelled: "#dc2626",
+  rejected: "#dc2626",
+  noshow: "#64748b",
+  no_show: "#64748b",
+  refunded: "#0891b2"
+};
 
   const color =
     type === "collection"
@@ -121,7 +131,9 @@ const [monthlySummary,
 setMonthlySummary] =
 useState({
   billingAmount: 0,
+  billingCount: 0,
   collectionAmount: 0,
+  collectionCount: 0,
   expenseAmount: 0,
   billAmount: 0,
   expenseCount: 0,
@@ -129,6 +141,7 @@ useState({
   operatingCost: 0,
   netIncome: 0
 });
+
   const [filters, setFilters] =
   useState({
     clinic: "All Clinics",
@@ -364,7 +377,12 @@ const salesComparisonData =
 
             <div className="daily-stat-info">
               <div className="daily-stat-value">{stats.recalls}</div>
-              <div className="daily-stat-label">Rebooked</div>
+              <div
+                className="daily-stat-label"
+                title="Appointments booked by patients with an earlier valid appointment"
+              >
+                Repeat Appointments
+              </div>
             </div>
           </div>
 
@@ -374,7 +392,12 @@ const salesComparisonData =
             </div>
             <div className="daily-stat-info">
               <div className="daily-stat-value">{stats.patients}</div>
-              <div className="daily-stat-label">Patient Invoices</div>
+              <div
+                className="daily-stat-label"
+                title="Appointments with recorded payments"
+              >
+                Paid or Partially Paid
+              </div>
             </div>
           </div>
         </div>
@@ -705,11 +728,11 @@ const salesComparisonData =
   </div>
 
   <div className="daily-income-row">
-    <span>Transactions</span>
-    <strong>
-      {income.billingCount}
-    </strong>
-  </div>
+  <span>Transactions</span>
+  <strong>
+    {monthlySummary.billingCount ?? 0}
+  </strong>
+</div>
 
 </div>
 
@@ -729,11 +752,11 @@ const salesComparisonData =
   </div>
 
   <div className="daily-income-row">
-    <span>Transactions</span>
-    <strong>
-      {income.billingCount}
-    </strong>
-  </div>
+  <span>Transactions</span>
+  <strong>
+    {monthlySummary.collectionCount ?? 0}
+  </strong>
+</div>
 
 </div>
 

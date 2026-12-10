@@ -1,6 +1,8 @@
 import { supabase } from "../../lib/supabase";
 import { useState, useRef, useEffect } from "react";
 import "../../styles/patients.css";
+import Odontogram from "../../components/odontogram";
+
 
 import {
   ClipboardList,
@@ -43,6 +45,39 @@ import {
   restorePatientFileApi
 } from "../../api/files";
 
+const PATIENT_PRESENCE_TIMEOUT = 90 * 1000;
+
+function getPatientStatus(patient)
+{
+  if (
+    patient.is_guest ||
+    String(patient.role || "").toLowerCase() === "guest"
+  )
+  {
+    return "Guest";
+  }
+
+  if (
+    patient.is_archived ||
+    patient.is_online !== true ||
+    !patient.last_seen_at
+  )
+  {
+    return "Inactive";
+  }
+
+  const lastSeen = new Date(
+    patient.last_seen_at
+  ).getTime();
+
+  const elapsed = Date.now() - lastSeen;
+
+  return Number.isFinite(lastSeen) &&
+    elapsed >= 0 &&
+    elapsed < PATIENT_PRESENCE_TIMEOUT
+      ? "Active"
+      : "Inactive";
+}
 
 function calculateAge(birthdate)
 {
@@ -126,10 +161,20 @@ const [
   const [notes, setNotes] = useState("");
   const [fullPatient, setFullPatient] =
   useState(null);
+  const [loadingPatients, setLoadingPatients] = useState(true);
+  const [loadingPatient, setLoadingPatient] = useState(false);
+  const selectionBusy = useRef(false);
   const fileInputRef = useRef(null);
   useEffect(() =>
 {
   loadPatients();
+
+  const interval = setInterval(() =>
+  {
+    loadPatients(false);
+  }, 30000);
+
+  return () => clearInterval(interval);
 }, []);
 
 async function savePatientNotes()
@@ -244,30 +289,43 @@ async function archiveRecord(
   }
 }
 
-async function loadPatients()
+async function loadPatients(showLoading = true)
 {
+  if (showLoading)
+  {
+    setLoadingPatients(true);
+  }
+
   try
   {
     const response =
       await getPatientsApi();
 
-    console.log(
-      "RAW RESPONSE:",
-      response
-    );
+    if (
+      response.success === false ||
+      !Array.isArray(response.patients)
+    )
+    {
+      throw new Error(
+        response.message || "Failed to load patients."
+      );
+    }
 
-    console.log(
-      "RESPONSE PATIENTS:",
-      response.patients?.length
-    );
-
-    setPatients(
-      response.patients || []
-    );
+    setPatients(response.patients);
   }
   catch(error)
   {
-    console.error(error);
+    console.error(
+      "Failed to load patients:",
+      error
+    );
+  }
+  finally
+  {
+    if (showLoading)
+    {
+      setLoadingPatients(false);
+    }
   }
 }
 async function loadLastVisit(
@@ -298,8 +356,7 @@ async function loadLastVisit(
   const filtered = patients.filter((p) =>
 {
   const fullName =
-    `${p.first_name || ""}
-     ${p.last_name || ""}`
+    `${p.first_name || ""} ${p.last_name || ""}`
       .toLowerCase();
 
   const matchSearch =
@@ -308,11 +365,8 @@ async function loadLastVisit(
     );
 
   const matchStatus =
-    filterStatus === "All"
-      ? true
-      : filterStatus === "Active"
-        ? !p.is_archived
-        : p.is_archived;
+    filterStatus === "All" ||
+    getPatientStatus(p) === filterStatus;
 
   return matchSearch && matchStatus;
 });
@@ -620,6 +674,20 @@ async function loadArchivedFiles(patientId)
 
 async function handleSelectPatient(patientId)
 {
+  if (selectionBusy.current || notesSaving) return;
+  selectionBusy.current = true;
+  setLoadingPatient(true);
+  setSidebarOpen(false);
+  setPreviewFile(null);
+  setFullPatient(null);
+  setNotes("");
+  setPatientFiles([]);
+  setBillingDocuments([]);
+  setArchivedMedicalFiles([]);
+  setArchivedBillingDocuments([]);
+  setLastVisit("No visits yet");
+  try {
+
   setSelected(patientId);
 
   const full =
@@ -673,47 +741,38 @@ setNotes(
     return;
   }
 
-  loadPatientFiles(patient.id);
-  loadArchivedFiles(patient.id);
-  loadLastVisit(patient.id);
+  await loadPatientFiles(patient.id);
+  await loadArchivedFiles(patient.id);
+  await loadLastVisit(patient.id);
+  } catch (error) {
+    console.error(error);
+    setSelected(null);
+    alert("Failed to load patient information. Please try again.");
+  } finally {
+    selectionBusy.current = false;
+    setLoadingPatient(false);
+  }
 }
-
-console.log("GUARDIAN", fullPatient?.guardian);
-console.log("MEDICAL", fullPatient?.medical);
 
   return (
     <div className="patients-root">
-
-      <button className="sidebar-toggle" onClick={() => setSidebarOpen((o) => !o)} aria-label="Toggle patient list">
-        {sidebarOpen ? "✕" : (
-          <>
-            <Stethoscope size={18} /> Patients
-          </>
-        )}
-      </button>
-
-      {sidebarOpen && (
-        <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
-      )}
-
-      <aside className={`patients-sidebar${sidebarOpen ? " sidebar-open" : ""}`}>
-        <div className="sidebar-header">
-          <h1 className="sidebar-title">
-            <span className="title-icon">
-            <Stethoscope size={20} />
-          </span> Patients
-          </h1>
-        </div>
-
+      <div className="patients-page-header"><h1 className="patients-page-title">Patients</h1></div>
+      <div className="patients-mobile-bar">
+        <button className="patients-sidebar-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open patient list"><Stethoscope size={18} /> Patients</button>
+      </div>
+      <div className="patients-inner">
+      {sidebarOpen && <div className="patients-sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`patients-sidebar${sidebarOpen ? " patients-sidebar-open" : ""}`}>
+        <div className="patients-sidebar-header"><button className="patients-sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close patient list">✕</button></div>
         <div className="sidebar-filters">
           <div className="search-wrap">
             <span className="search-icon">
               <Search size={18} />
             </span>
-            <input className="search-input" placeholder="Search name or dentist…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="search-input" placeholder="Search patient name…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div className="filter-pills">
-            {["All", "Active", "Inactive"].map((s) => (
+            {["All", "Active", "Inactive", "Guest"].map((s) => (
               <button key={s} className={`pill ${filterStatus === s ? "pill-active" : ""}`} onClick={() => setFilterStatus(s)}>
                 {s}
               </button>
@@ -721,7 +780,7 @@ console.log("MEDICAL", fullPatient?.medical);
           </div>
         </div>
 
-        <ul className="patient-list">
+        {loadingPatients ? <div className="patients-list-loading" role="status">Loading patients…</div> : <ul className="patient-list">
             {filtered.map((p) => (
                 <li key={p.id} className={`patient-item ${selected === p.id ? "patient-item-selected" : ""}`} onClick={() => handleSelectPatient(p.id)}>
                     <div className="patient-avatar">
@@ -750,32 +809,28 @@ console.log("MEDICAL", fullPatient?.medical);
                         <span className="patient-sub">{p.email}</span>
                     </div>
                     {
-  p.is_guest
-  ? (
-      <span className="guest-badge">
-        Guest
-      </span>
-    )
-  : (
-      <span
-        className={`status-badge ${
-          p.is_archived
-            ? "status-inactive"
-            : "status-active"
-        }`}
-      >
-        {
-          p.is_archived
-            ? "Inactive"
-            : "Active"
-        }
-      </span>
-    )
+  getPatientStatus(p) === "Guest"
+    ? (
+        <span className="guest-badge">
+          Guest
+        </span>
+      )
+    : (
+        <span
+          className={`status-badge ${
+            getPatientStatus(p) === "Active"
+              ? "status-active"
+              : "status-inactive"
+          }`}
+        >
+          {getPatientStatus(p)}
+        </span>
+      )
 }
                 </li>
             ))}
             {filtered.length === 0 && <li className="empty-list">No patients found.</li>}
-        </ul>
+        </ul>}
       </aside>
 
       <main className="patients-detail">
@@ -786,6 +841,8 @@ console.log("MEDICAL", fullPatient?.medical);
             </div>
             <p>Select a patient to view their profile</p>
           </div>
+        ) : loadingPatient ? (
+          <div className="patients-detail-loading" role="status">Loading patient information…</div>
         ) : (
           <div className="detail-content">
             <div className="detail-hero">
@@ -807,54 +864,104 @@ console.log("MEDICAL", fullPatient?.medical);
 </div>
               <div className="detail-hero-info">
                 <h2 className="detail-name">{selectedPatient.first_name} {" "} {selectedPatient.last_name}</h2>
-                <p className="detail-sub">Age {calculateAge(selectedPatient.birthdate)} · {selectedPatient.contact_number}</p>
+                <p className="detail-sub">
+                  {[
+                    selectedPatient.birthdate
+                      ? `Age ${calculateAge(selectedPatient.birthdate)}`
+                      : null,
+                    selectedPatient.contact_number
+                  ].filter(Boolean).join(" · ") || "—"}
+                </p>
                 <p className="detail-sub">{selectedPatient.email}</p>
               </div>
 
               <div className="detail-hero-meta">
-                <span className={`status-badge-lg ${selectedPatient.is_archived === false ? "status-active" : "status-inactive"}`}>
-                  {selectedPatient.is_archived ? "Inactive" : "Active"}
-                </span>
-                <p className="last-visit">Last Visit: {selectedPatient.is_guest ? "Guest Patient" : lastVisit || "-"}</p>
-              </div>
+
+  {getPatientStatus(selectedPatient) === "Guest" ? (
+    <span className="guest-badge">
+      Guest
+    </span>
+  ) : (
+    <span
+      className={`status-badge-lg ${
+        getPatientStatus(selectedPatient) === "Active"
+          ? "status-active"
+          : "status-inactive"
+      }`}
+    >
+      {getPatientStatus(selectedPatient)}
+    </span>
+  )}
+
+  <p className="last-visit">
+    Last Visit: {
+      selectedPatient.is_guest
+        ? "Guest Patient"
+        : lastVisit || "-"
+    }
+  </p>
+
+</div>
             </div>
 
-            <div className="detail-tabs">
-              {[
-              "info",
-              "medical",
-              "billing",
-              "notes"
-            ].map((tab) => (
-                <button key={tab} className={`tab-btn ${activeTab === tab ? "tab-active" : ""}`} onClick={() => setActiveTab(tab)}>
-                  {tab === "info" && (
-  <>
-    <ClipboardList size={16} /> Information
-  </>
+  <div className="detail-tabs">
+  {[
+    "info",
+    "odontogram",
+    "medical",
+    "billing",
+    "notes"
+  ].map((tab) => (
+    <button
+      key={tab}
+      className={`tab-btn ${activeTab === tab ? "tab-active" : ""}`}
+      onClick={() => setActiveTab(tab)}
+    >
+      {tab === "info" && (
+        <>
+          <ClipboardList size={16} /> Information
+        </>
+      )}
+
+      {tab === "odontogram" && (
+        <>
+          <Stethoscope size={16} /> Odontogram
+        </>
+      )}
+
+      {tab === "medical" && (
+        <>
+          <FolderOpen size={16} /> Medical Files ({patientFiles.length})
+        </>
+      )}
+
+      {tab === "billing" && (
+        <>
+          <ReceiptText size={16} /> Billing Documents
+        </>
+      )}
+
+      {tab === "notes" && (
+        <>
+          <NotebookPen size={16} /> Notes
+        </>
+      )}
+    </button>
+  ))}
+</div>
+
+
+{activeTab === "odontogram" && (
+  <div className="tab-panel patient-odontogram-panel">
+    <Odontogram
+      key={selectedPatient.id}
+      patientId={selectedPatient.id}
+      isGuest={Boolean(selectedPatient.is_guest)}
+    />
+  </div>
 )}
 
-{tab === "medical" && (
-  <>
-    <FolderOpen size={16} /> Medical Files ({patientFiles.length})
-  </>
-)}
-
-{tab === "billing" && (
-  <>
-    <ReceiptText size={16} /> Billing Documents
-  </>
-)}
-
-{tab === "notes" && (
-  <>
-    <NotebookPen size={16} /> Notes
-  </>
-)}
-                </button>
-              ))}
-            </div>
-
-            {activeTab === "info" && (
+{activeTab === "info" && (
   <div className="tab-panel patient-info-panel">
 
     <section className="info-section">
@@ -888,7 +995,11 @@ console.log("MEDICAL", fullPatient?.medical);
 
         <div>
           <label>Age</label>
-          <p>{calculateAge(selectedPatient.birthdate) || "-"}</p>
+          <p>
+            {selectedPatient.birthdate
+              ? calculateAge(selectedPatient.birthdate)
+              : "-"}
+          </p>
         </div>
 
         <div>
@@ -1691,6 +1802,7 @@ Uploaded by:
               <div className="tab-panel">
                 <textarea
   className="notes-textarea"
+  placeholder="Write notes about this patient…"
   value={notes}
   onChange={(e) =>
     setNotes(e.target.value)
@@ -1725,6 +1837,7 @@ Uploaded by:
           </div>
         )}
       </main>
+      </div>
 
       {showAddModal && (
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>

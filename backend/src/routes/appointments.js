@@ -917,6 +917,117 @@ async ({ params, set }) =>
   };
 })
 
+
+// GET REGISTERED PATIENT VISIT SUMMARY
+.get(
+  "/patients/:patientId/visit-summary",
+  async ({ params, set, headers }) =>
+  {
+    const match = (headers.authorization || "")
+      .match(/^Bearer\s+(\S+)$/i);
+
+    if (!match)
+    {
+      set.status = 401;
+      return {
+        success: false,
+        message: "Authentication required."
+      };
+    }
+
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser(match[1]);
+
+    if (authError || !authData?.user)
+    {
+      set.status = 401;
+      return {
+        success: false,
+        message: "Invalid session."
+      };
+    }
+
+    const { data: user, error: userError } =
+      await supabase
+        .from("users")
+        .select("role, is_archived")
+        .eq("id", authData.user.id)
+        .single();
+
+    if (
+      userError ||
+      !user ||
+      user.is_archived ||
+      !["admin", "staff"].includes(
+        String(user.role || "").trim().toLowerCase()
+      )
+    )
+    {
+      set.status = 403;
+      return {
+        success: false,
+        message: "Access denied."
+      };
+    }
+
+    const { data, count, error } =
+      await supabase
+        .from("appointments")
+        .select(`
+          id,
+          appointment_date,
+          appointment_time,
+          appointment_services (
+            service_name,
+            service_status
+          )
+        `, { count: "exact" })
+        .eq("patient_id", params.patientId)
+        .eq("status", "completed")
+        .order("appointment_date", {
+          ascending: false
+        })
+        .order("appointment_time", {
+          ascending: false
+        })
+        .order("created_at", {
+          ascending: false
+        })
+        .limit(1);
+
+    if (error)
+    {
+      set.status = 500;
+
+      return {
+        success: false,
+        message: "Unable to retrieve visit summary."
+      };
+    }
+
+    const latestVisit = data?.[0];
+
+    const latestTreatment =
+      (latestVisit?.appointment_services || [])
+        .filter(
+          service =>
+            service.service_status === "performed"
+        )
+        .map(service => service.service_name)
+        .filter(Boolean)
+        .join(", ");
+
+    return {
+      success: true,
+      totalVisits: count || 0,
+      lastVisit:
+        latestVisit?.appointment_date || null,
+      latestTreatment:
+        latestTreatment || null
+    };
+  }
+)
+
 .get("/payments",
 async ({ set }) => {
 
@@ -1921,27 +2032,6 @@ catch(emailError)
   );
 }
 
-const {
-  data: patient
-} =
-await supabase
-  .from("appointments")
-  .select("guest_name")
-  .eq("id", params.id)
-  .single();
-
-await logActivity({
-
-  user:
-    body.performed_by,
-
-  action:
-    "Confirm Downpayment",
-
-  description:
-    `Verified downpayment of ${patient.guest_name}.`
-
-});
 
 let patientName =
   appointment.guest_name;

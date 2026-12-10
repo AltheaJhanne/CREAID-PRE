@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { updateUserPresenceApi } from "../api/users";
+import { useNotifications } from "../Context/NotificationContext";
 import "../styles/Topbar.css";
 import WalkInAppointmentModal
   from "./WalkInAppointmentModal";
@@ -62,6 +63,49 @@ function Topbar({
    = useState("");
 
   const navigate = useNavigate();
+
+const {
+  counts,
+  total,
+  loading,
+  error,
+  refreshNotifications
+} = useNotifications();
+
+const notificationItems = [
+  {
+    id: "calendar",
+    title: "Pending Appointments",
+    description: "Appointments awaiting verification",
+    icon: "bi-calendar-check",
+    count: counts.calendar,
+    to: "/calendar"
+  },
+  {
+    id: "payments",
+    title: "Pending Payments",
+    description: "Payments awaiting settlement or verification",
+    icon: "bi-credit-card",
+    count: counts.payments,
+    to: "/payments"
+  },
+  {
+    id: "users",
+    title: "Leave Requests",
+    description: "Dentist leave requests awaiting approval",
+    icon: "bi-person-check",
+    count: counts.users,
+    to: "/users/dentists"
+  },
+  {
+    id: "inbox",
+    title: "Unread Messages",
+    description: "New incoming messages",
+    icon: "bi-envelope",
+    count: counts.inbox,
+    to: "/inbox"
+  }
+].filter(item => item.count > 0);
 
   const role =
     localStorage.getItem("role");
@@ -205,14 +249,106 @@ function Topbar({
 };
 
   // CLOSE ALL MENUS
-  const closeAll = () => {
+const closeAll = () => {
+  setShowNotif(false);
+  setShowProfile(false);
+  setShowOverflow(false);
+};
 
-    setShowNotif(false);
+// TOGGLE NOTIFICATIONS
+const toggleNotifications = () => {
+  const next = !showNotif;
 
-    setShowProfile(false);
+  setShowNotif(next);
+  setShowProfile(false);
+  setShowOverflow(false);
 
-    setShowOverflow(false);
-  };
+  if (next) {
+    refreshNotifications();
+  }
+};
+
+// NOTIFICATION DROPDOWN
+const renderNotificationDropdown = () => (
+  <div className="dropdown notif-dropdown">
+
+    <div className="notif-header">
+      <h4>Notifications</h4>
+
+      {total > 0 && (
+        <span className="notif-total">
+          {total} pending
+        </span>
+      )}
+    </div>
+
+    <div className="notif-list">
+
+      {loading ? (
+        <div className="notif-empty">
+          <span className="notif-spinner" />
+          <p>Loading notifications...</p>
+        </div>
+      ) : (
+        <>
+          {error && (
+            <div className="notif-error">
+              Unable to refresh notifications.
+
+              <button
+                type="button"
+                onClick={refreshNotifications}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {notificationItems.length === 0 ? (
+            !error && (
+              <div className="notif-empty">
+                <i className="bi bi-bell-slash" />
+                <h5>You're all caught up!</h5>
+                <p>No pending notifications.</p>
+              </div>
+            )
+          ) : (
+            notificationItems.map(item => (
+              <button
+                type="button"
+                key={item.id}
+                className="notif-action-item"
+                onClick={() => {
+                  closeAll();
+                  navigate(item.to);
+                }}
+              >
+                <span
+                  className={`notif-type-icon ${item.id}`}
+                >
+                  <i className={`bi ${item.icon}`} />
+                </span>
+
+                <span className="notif-content">
+                  <strong>{item.title}</strong>
+                  <small>{item.description}</small>
+                </span>
+
+                <span className="notif-item-count">
+                  {item.count}
+                </span>
+
+                <i className="bi bi-chevron-right notif-arrow" />
+              </button>
+            ))
+          )}
+        </>
+      )}
+
+    </div>
+
+  </div>
+);
 
   return (
     <>
@@ -271,48 +407,30 @@ function Topbar({
 
 
           {/* NOTIFICATIONS */}
-          {!notifHidden && (
+{!notifHidden && (
+  <div className="icon-wrapper notif-btn-wrapper">
 
-            <div className="icon-wrapper notif-btn-wrapper">
+    <button
+      type="button"
+      className="icon-btn notif-btn"
+      onClick={toggleNotifications}
+      title="Notifications"
+      aria-label={`Notifications: ${total} pending`}
+      aria-expanded={showNotif}
+    >
+      <i className="bi bi-bell"></i>
 
-              <button
-                className="icon-btn notif-btn"
-                onClick={() => {
+      {total > 0 && (
+        <span className="notif-count-badge">
+          {total > 99 ? "99+" : total}
+        </span>
+      )}
+    </button>
 
-                  setShowNotif(!showNotif);
+    {showNotif && renderNotificationDropdown()}
 
-                  setShowProfile(false);
-
-                  setShowOverflow(false);
-                }}
-              >
-                <i className="bi bi-bell"></i>
-
-              <span className="dot"></span>
-
-              </button>
-
-              {showNotif && (
-
-                <div className="dropdown notif-dropdown">
-
-                  <h4>Notifications</h4>
-
-                  <div className="notif-list">
-
-                    <div className="notif-item">
-                      No new notifications
-                    </div>
-
-                  </div>
-
-                </div>
-
-              )}
-
-            </div>
-
-          )}
+  </div>
+)}
 
           {/* PROFILE */}
           <div className="icon-wrapper">
@@ -477,32 +595,29 @@ function Topbar({
                   
 
                   {notifHidden && (
-
                     <div
                       className="overflow-item"
-                      onClick={() => {
-
-                        setShowOverflow(
-                          false
-                        );
-
-                        setShowNotif(true);
-                      }}
+                      onClick={toggleNotifications}
                     >
                       <i className="bi bi-bell"></i>
+
                       <span>Notifications</span>
 
-                      <span className="overflow-notif-dot">
-                        !
-                      </span>
-
+                      {total > 0 && (
+                        <span className="overflow-notif-dot">
+                          {total > 99 ? "99+" : total}
+                        </span>
+                      )}
                     </div>
-
                   )}
 
-                </div>
+            </div>
 
               )}
+
+              {notifHidden &&
+                showNotif &&
+                renderNotificationDropdown()}
 
             </div>
 

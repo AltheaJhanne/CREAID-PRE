@@ -22,6 +22,7 @@ import {
 from "../api/services";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../styles/WalkInAppointmentModal.css";
+import { useNotifications } from "../Context/NotificationContext";
 
 function convertMinutesToTime(minutes)
 {
@@ -169,6 +170,8 @@ function WalkInAppointmentModal({
   onClose
 })
 {
+  const { refreshNotifications } = useNotifications();
+
   const [dentists,
   setDentists] =
   useState([]);
@@ -209,6 +212,10 @@ function WalkInAppointmentModal({
     reason_for_visit: "",
     notes: ""
   });
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [loadingData, setLoadingData] = useState(true);
 
   useEffect(() =>
   {
@@ -272,15 +279,13 @@ console.log(
 
   async function loadData()
   {
+    setLoadingData(true);
+    setError("");
+
     try
     {
       const dentistsResponse =
         await getDentistsApi();
-
-        console.log(
-  "DENTISTS:",
-  dentistsResponse
-);
 
       const servicesResponse =
         await getServicesApi();
@@ -299,24 +304,22 @@ console.log(
       setAppointments(
         appointmentsResponse.appointments || []
       );
-      console.table(
-  appointmentsResponse.appointments.map(a => ({
-    date: a.appointment_date,
-    branch: a.branch_id,
-    dentist: a.dentist_id,
-    status: a.status,
-    start: a.appointment_time,
-    end: a.appointment_end_time
-  }))
-);
     }
     catch(error)
     {
       console.error(error);
+
+      setError(
+        "Failed to load appointment data. Please reopen the modal to retry."
+      );
+    }
+    finally
+    {
+      setLoadingData(false);
     }
   }
 
-  function toggleService(service)
+    function toggleService(service)
   {
     const exists =
       selectedServices.find(
@@ -343,6 +346,11 @@ console.log(
         ]
       );
     }
+
+    setForm(prev => ({
+      ...prev,
+      appointment_time: ""
+    }));
   }
 
   const totalAmount =
@@ -594,6 +602,17 @@ if(approvedLeave)
 
   async function handleSubmit()
   {
+    if (saving || loadingData) return;
+    setError("");
+    if (!selectedServices.length || !form.guest_name.trim() || !form.guest_contact.trim() || !form.dentist_id || !form.appointment_date || !form.appointment_time) {
+      setError("Please complete the required fields and select at least one service.");
+      return;
+    }
+    if (unavailableTimes.includes(form.appointment_time)) {
+      setError("That time is unavailable. Please select another time.");
+      return;
+    }
+    setSaving(true);
     try
     {
       const appointment_end_time =
@@ -657,11 +676,13 @@ appointment_end_time:
   status: "scheduled"
 };
 
-console.log(payload);
+
 
 await createAppointmentApi(
   payload
 );
+
+refreshNotifications();
 
 const appointmentsResponse =
   await getAppointmentsApi();
@@ -709,12 +730,11 @@ setSelectedServices([]);
 
   console.log("DATA:", error.response?.data);
 
-  alert(
-    error.response?.data?.message ||
-    "Failed to create appointment."
-  );
+  setError(error.response?.data?.message || "Failed to create appointment.");
 }
+    finally { setSaving(false); }
   }
+
 
   if(!open)
     return null;
@@ -731,398 +751,158 @@ setSelectedServices([]);
     d => d.id === form.dentist_id
   );
 
+    const today = new Date();
+  const todayValue = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+  const canPickTime = Boolean(form.appointment_date && form.dentist_id && selectedServices.length);
+  const availableCount = times.length - unavailableTimes.length;
+  function updateForm(changes) { setForm(prev => ({ ...prev, ...changes })); setError(""); }
+  function closeModal() { if (!saving) onClose(); }
+
   return (
-    <div
-      className="walkin-overlay"
-      onClick={(e) =>
-      {
-        if(
-          e.target ===
-          e.currentTarget
-        )
-        {
-          onClose();
-        }
-      }}
-    >
-      <div className="walkin-modal">
-
-  <div className="walkin-header">
-    <div className="walkin-header-title">
-      <h2>Make Appointment</h2>
-    </div>
-
-    <button
-      type="button"
-      className="walkin-close-btn"
-      onClick={onClose}
-      aria-label="Close modal"
-    >
-      <i className="bi bi-x-lg"></i>
-    </button>
-  </div>
-
-  <div className="walkin-body">
-
-    <section className="walkin-section">
-  <div className="walkin-section-heading pink">
-    <i className="bi bi-clipboard2-pulse"></i>
-    <h3>Services</h3>
-  </div>
-
-  <div className="walkin-section-content">
-    <div className="walkin-services">
-
-          {services.map(
-            service => (
-              <label
-                key={service.id}
-                className="service-chip"
-              >
-                <input
-                  type="checkbox"
-                  checked={
-                    selectedServices.some(
-                      s =>
-                        s.id ===
-                        service.id
-                    )
-                  }
-                  onChange={() =>
-                    toggleService(
-                      service
-                    )
-                  }
-                />
-
-                {service.name}
-              </label>
-            )
-          )}
-
-            </div>
-  </div>
-</section>
-
-  <section className="walkin-section">
-  <div className="walkin-section-heading pink">
-    <i className="bi bi-person-circle"></i>
-    <h3>Patient & Appointment Information</h3>
-  </div>
-
-  <div className="walkin-section-content">
-    <div className="walkin-grid">
-
-          <input
-            placeholder="Full Name"
-            value={form.guest_name}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                guest_name:
-                  e.target.value
-              })
-            }
-          />
-
-          <input
-            placeholder="Contact Number"
-            value={form.guest_contact}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                guest_contact:
-                  e.target.value
-              })
-            }
-          />
-
-          <input
-            placeholder="Email"
-            value={form.guest_email}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                guest_email:
-                  e.target.value
-              })
-            }
-          />
-
-          <select
-            value={form.branch_id}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                branch_id: e.target.value,
-                dentist_id: "",
-                appointment_time: ""
-              })
-            }
-          >
-            <option value="Hagonoy">
-              Hagonoy
-            </option>
-
-            <option value="Paombong">
-              Paombong
-            </option>
-          </select>
-
-          <select
-            value={form.dentist_id}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                dentist_id: e.target.value,
-                appointment_time: ""
-              })
-            }
-          >
-            <option value="">
-              Select Dentist
-            </option>
-
-            {filteredDentists.map(
-            dentist => (
-                <option
-                  key={dentist.id}
-                  value={dentist.id}
-                >
-                  {`${dentist.first_name || ""} ${dentist.last_name || ""}`}
-                </option>
-              )
-            )}
-          </select>
-
-          <input
-            type="date"
-            value={form.appointment_date}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                appointment_date: e.target.value,
-                appointment_time: ""
-              })
-            }
-          />
-
-          <select
-  value={form.appointment_time}
-  onChange={(e)=>
-    setForm({
-      ...form,
-      appointment_time:
-        e.target.value
-    })
-  }
->
-
-<option value="">
-  Select Time
-</option>
-
-{
-times.map(time =>
-{
-  const taken =
-    unavailableTimes.includes(time);
-
-  return(
-    <option
-      key={time}
-      value={time}
-      disabled={taken}
-    >
-      {time}
-      {taken
-        ? " (Unavailable)"
-        : ""}
-    </option>
-  );
-})
-}
-
-</select>
-
-          <select
-            value={form.payment_method}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                payment_method:
-                  e.target.value
-              })
-            }
-          >
-            <option>
-              Cash
-            </option>
-
-            <option>
-              Visa
-            </option>
-
-            <option>
-              Mastercard
-            </option>
-
-            <option>
-              JCB
-            </option>
-          </select>
+    <div className="walkin-overlay" onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+      <div className="walkin-modal" role="dialog" aria-modal="true" aria-labelledby="walkin-title">
+        <div className="walkin-header">
+          <h2 id="walkin-title">Make Appointment</h2>
+          <button type="button" className="walkin-close-btn" onClick={closeModal} aria-label="Close modal"><i className="bi bi-x-lg"></i></button>
         </div>
-  </div>
-</section>
 
-<section className="walkin-section">
-  <div className="walkin-section-heading purple">
-    <i className="bi bi-journal-text"></i>
-    <h3>Additional Details</h3>
-  </div>
+        <div className="walkin-body">
+          <div className="walkin-card">
+          <section className="walkin-section">
+            <div className="walkin-section-heading pink">
+              <i className="bi bi-person-circle"></i>
+              <h3>Patient</h3>
+            </div>
 
-  <div className="walkin-section-content">
-    <textarea
-      placeholder="Reason for Visit"
-          value={form.reason_for_visit}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              reason_for_visit:
-                e.target.value
-            })
-          }
-        />
+            <div className="walkin-section-content">
+              <div className="walkin-grid walkin-grid-3">
+                <div className="walkin-field">
+                  <label>Full Name <span className="req">*</span></label>
+                  <input placeholder="Full name" value={form.guest_name} onChange={(e) => updateForm({ guest_name: e.target.value })} />
+                </div>
+                <div className="walkin-field">
+                  <label>Contact Number <span className="req">*</span></label>
+                  <input type="tel" placeholder="09XX XXX XXXX" value={form.guest_contact} onChange={(e) => updateForm({ guest_contact: e.target.value })} />
+                </div>
+                <div className="walkin-field">
+                  <label>Email</label>
+                  <input type="email" placeholder="name@email.com" value={form.guest_email} onChange={(e) => updateForm({ guest_email: e.target.value })} />
+                </div>
+              </div>
+            </div>
+          </section>
 
-        <textarea
-          placeholder="Notes"
-          value={form.notes}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              notes:
-                e.target.value
-            })
-          }
-                />
-  </div>
-</section>
+          <section className="walkin-section">
+            <div className="walkin-section-heading pink">
+              <i className="bi bi-clipboard2-pulse"></i>
+              <h3>Services</h3>
+            </div>
 
-<div className="walkin-summary">
-  <h3>
-    <i className="bi bi-receipt"></i>
-    Appointment Summary
-  </h3>
+            <div className="walkin-section-content">
+              <div className="walkin-services">
+                {loadingData && <span className="walkin-muted">Loading services...</span>}
+                {!loadingData && services.length === 0 && <span className="walkin-muted">No services available.</span>}
+                {services.map((service) => (
+                  <label key={service.id} className="service-chip"><input type="checkbox" checked={selectedServices.some((s) => s.id === service.id)} onChange={() => toggleService(service)} />{service.name}</label>
+                ))}
+              </div>
+            </div>
+          </section>
 
-  <div className="summary-row">
-    <span>Branch</span>
+          <section className="walkin-section">
+            <div className="walkin-section-heading pink">
+              <i className="bi bi-calendar2-week"></i>
+              <h3>Schedule</h3>
+            </div>
 
-    <strong>
-      {form.branch_id || "-"}
-    </strong>
-  </div>
+            <div className="walkin-section-content">
+              <div className="walkin-grid">
+                <div className="walkin-field">
+                  <label>Branch</label>
+                  <select value={form.branch_id} onChange={(e) => updateForm({ branch_id: e.target.value, dentist_id: "", appointment_time: "" })}>
+                    <option value="Hagonoy">Hagonoy</option>
+                    <option value="Paombong">Paombong</option>
+                  </select>
+                </div>
+                <div className="walkin-field">
+                  <label>Dentist <span className="req">*</span></label>
+                  <select value={form.dentist_id} onChange={(e) => updateForm({ dentist_id: e.target.value, appointment_time: "" })}>
+                    <option value="">Select dentist</option>
+                    {filteredDentists.map((dentist) => <option key={dentist.id} value={dentist.id}>{`${dentist.first_name || ""} ${dentist.last_name || ""}`.trim()}</option>)}
+                  </select>
+                </div>
+                <div className="walkin-field">
+                  <label>Date <span className="req">*</span></label>
+                  <input type="date" min={todayValue} value={form.appointment_date} onChange={(e) => updateForm({ appointment_date: e.target.value, appointment_time: "" })} />
+                </div>
+                <div className="walkin-field">
+                  <label>Time <span className="req">*</span></label>
+                  <select value={form.appointment_time} disabled={!canPickTime || loadingData} onChange={(e) => updateForm({ appointment_time: e.target.value })}>
+                    <option value="">{canPickTime ? `Select time (${availableCount} available)` : "Pick services, dentist and date first"}</option>
+                    {times.map((time) =>
+                    {
+                      const taken = unavailableTimes.includes(time);
 
-  <div className="summary-row">
-    <span>Dentist</span>
+                      return <option key={time} value={time} disabled={taken}>{time}{taken ? " (Unavailable)" : ""}</option>;
+                    })}
+                  </select>
+                </div>
+                <div className="walkin-field">
+                  <label>Payment Method</label>
+                  <select value={form.payment_method} onChange={(e) => updateForm({ payment_method: e.target.value })}>
+                    <option>Cash</option>
+                    <option>Visa</option>
+                    <option>Mastercard</option>
+                    <option>JCB</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
 
-    <strong>
-  {selectedDentist
-    ? `${selectedDentist.first_name} ${selectedDentist.last_name}`
-    : "-"
-  }
-</strong>
-  </div>
+          <section className="walkin-section">
+            <div className="walkin-section-heading purple">
+              <i className="bi bi-journal-text"></i>
+              <h3>Additional Details</h3>
+            </div>
 
-  <div className="summary-row">
-    <span>Services</span>
+            <div className="walkin-section-content">
+              <div className="walkin-grid">
+                <div className="walkin-field">
+                  <label>Reason for Visit</label>
+                  <textarea placeholder="e.g. Toothache on lower left" value={form.reason_for_visit} onChange={(e) => updateForm({ reason_for_visit: e.target.value })} />
+                </div>
+                <div className="walkin-field">
+                  <label>Notes</label>
+                  <textarea placeholder="Internal notes" value={form.notes} onChange={(e) => updateForm({ notes: e.target.value })} />
+                </div>
+              </div>
+            </div>
+          </section>
 
-    <strong>
-      {
-        selectedServices.length > 0
-          ? selectedServices
-              .map(
-                s =>
-                  s.name
-              )
-              .join(", ")
-          : "-"
-      }
-    </strong>
-  </div>
+          <div className="walkin-summary">
+            <h3><i className="bi bi-receipt"></i>Appointment Summary</h3>
 
-  <div className="summary-row">
-    <span>Date</span>
+            <div className="summary-row"><span>Patient</span><strong>{form.guest_name || "-"}</strong></div>
+            <div className="summary-row"><span>Branch</span><strong>{form.branch_id || "-"}</strong></div>
+            <div className="summary-row"><span>Dentist</span><strong>{selectedDentist ? `${selectedDentist.first_name} ${selectedDentist.last_name}` : "-"}</strong></div>
+            <div className="summary-row"><span>Services</span><strong>{selectedServices.length > 0 ? selectedServices.map((s) => s.name).join(", ") : "-"}</strong></div>
+            <div className="summary-row"><span>Date</span><strong>{form.appointment_date || "-"}</strong></div>
+            <div className="summary-row"><span>Time</span><strong>{form.appointment_time ? `${form.appointment_time} – ${appointmentEndTime}` : "-"}</strong></div>
+            <div className="summary-row"><span>Total Duration</span><strong>{totalDuration} mins</strong></div>
+            <div className="summary-row"><span>Payment</span><strong>{form.payment_method}</strong></div>
+            <div className="summary-row total"><span>Total Amount</span><strong>₱{totalAmount.toLocaleString()}</strong></div>
+          </div>
+          </div>
+        </div>
 
-    <strong>
-      {form.appointment_date || "-"}
-    </strong>
-  </div>
+        {error && <div className="walkin-error"><i className="bi bi-exclamation-triangle"></i>{error}</div>}
 
-  <div className="summary-row">
-    <span>Time</span>
-
-    <strong>
-      {form.appointment_time || "-"}
-    </strong>
-  </div>
-
-  <div className="summary-row">
-    <span>End Time</span>
-
-    <strong>
-      {appointmentEndTime || "-"}
-    </strong>
-  </div>
-
-  <div className="summary-row">
-    <span>Payment</span>
-
-    <strong>
-      {form.payment_method}
-    </strong>
-  </div>
-
-  <div className="summary-row">
-    <span>Total Duration</span>
-
-    <strong>
-      {totalDuration} mins
-    </strong>
-  </div>
-
-  <div className="summary-row total">
-    <span>Total Amount</span>
-
-    <strong>
-      ₱{totalAmount.toLocaleString()}
-    </strong>
-  </div>
-
-</div>
-
-</div> {/* End of walkin-body */}
-
-<div className="walkin-actions">
-  <button
-    type="button"
-    className="cancel-btn"
-    onClick={onClose}
-  >
-    <i className="bi bi-x-circle"></i>
-    Cancel
-  </button>
-
-  <button
-    type="button"
-    className="create-btn"
-    onClick={handleSubmit}
-  >
-    <i className="bi bi-calendar2-check"></i>
-    Create Appointment
-  </button>
-</div>
-
-</div>
+        <div className="walkin-actions">
+          <button type="button" className="cancel-btn" onClick={closeModal}><i className="bi bi-x-circle"></i>Cancel</button>
+          <button type="button" className="create-btn" onClick={handleSubmit} disabled={saving || loadingData}><i className="bi bi-calendar2-check"></i>{saving ? "Creating..." : "Create Appointment"}</button>
+        </div>
+      </div>
     </div>
   );
 }

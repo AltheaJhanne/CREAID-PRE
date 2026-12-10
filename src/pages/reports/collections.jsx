@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../styles/collections.css";
 import {
   getCollectionsReportApi
-} from "../../api/reports"; 
+} from "../../api/reports";
+
+const PAGE_SIZE = 20;
 
 function Collections() {
-
-  console.log("NEW COLLECTIONS FILE LOADED");
   
   const [filters, setFilters] = useState({
     associates: "All Associates",
@@ -18,47 +19,65 @@ function Collections() {
     patient: "",
   });
 
-  // backend-ready state stubs
-  const [rows, setRows] =
-  useState([]);
+const [rows, setRows] = useState([]);
+const [totalAmount, setTotalAmount] = useState("₱0.00");
+const [rowsCount, setRowsCount] = useState(0);
+const [currentPage, setCurrentPage] = useState(1);
 
-const [totalAmount, setTotalAmount] =
-  useState("₱0.00");
+const [loadingCollections, setLoadingCollections] = useState(true);
+const [collectionError, setCollectionError] = useState("");
 
-const [rowsCount, setRowsCount] =
-  useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math.ceil(rowsCount / 20) || 1;
+const totalPages = Math.ceil(rows.length / PAGE_SIZE) || 1;
 
-  const renderPagination = () => {
-    const pages = [];
-    const range = [];
+  const renderPagination = () =>
+{
+  const pages = [];
+  const range = [];
 
-    for (let i = 1; i <= totalPages; i++) {
-      if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
-        range.push(i);
-      }
+  for (let i = 1; i <= totalPages; i++)
+  {
+    if (
+      i === 1 ||
+      i === totalPages ||
+      (i >= currentPage - 1 && i <= currentPage + 1)
+    )
+    {
+      range.push(i);
     }
+  }
 
-    let prev = null;
-    for (const page of range) {
-      if (prev !== null && page - prev > 1) {
-        pages.push(<span key={`e-${page}`} className="page-ellipsis">…</span>);
-      }
+  let prev = null;
+
+  for (const page of range)
+  {
+    if (prev !== null && page - prev > 1)
+    {
       pages.push(
-        <button
-          key={page}
-          className={`page-btn ${currentPage === page ? "active" : ""}`}
-          onClick={() => setCurrentPage(page)}
+        <span
+          key={`e-${page}`}
+          className="col-page-ellipsis"
         >
-          {page}
-        </button>
+          …
+        </span>
       );
-      prev = page;
     }
 
-    return pages;
-  };
+    pages.push(
+      <button
+        key={page}
+        className={`col-page-btn${currentPage === page ? " col-page-active" : ""}`}
+        onClick={() => setCurrentPage(page)}
+        disabled={loadingCollections}
+      >
+        {page}
+      </button>
+    );
+
+    prev = page;
+  }
+
+  return pages;
+};
 
   useEffect(() =>
 {
@@ -130,22 +149,15 @@ function handleExportReport() {
 
 async function loadCollections()
 {
+  setLoadingCollections(true);
+  setCollectionError("");
+
   try
   {
     const response =
       await getCollectionsReportApi(
         filters
       );
-
-      console.log(
-  "FILTERS:",
-  filters
-);
-
-console.log(
-  "RESPONSE:",
-  response
-);
 
     setRows(
       response.collections || []
@@ -166,228 +178,433 @@ console.log(
   catch(error)
   {
     console.error(error);
+
+    setCollectionError(
+      "Unable to load collection records. Please try again."
+    );
+  }
+  finally
+  {
+    setLoadingCollections(false);
   }
 }
+
+function getRemarkClass(value)
+{
+  const remark = String(value ?? "")
+    .trim()
+    .toLowerCase();
+
+  if (["paid", "completed", "settled"].includes(remark))
+  {
+    return "remark-success";
+  }
+
+  if (
+    ["partial", "partially paid", "partial payment"]
+      .includes(remark)
+  )
+  {
+    return "remark-warning";
+  }
+
+  if (
+    ["unpaid", "failed", "rejected", "cancelled"]
+      .includes(remark)
+  )
+  {
+    return "remark-danger";
+  }
+
+  if (["refunded", "refund"].includes(remark))
+  {
+    return "remark-info";
+  }
+
+  return "remark-neutral";
+}
+
+const pageStart = (currentPage - 1) * PAGE_SIZE;
+
+const visibleRows = rows.slice(
+  pageStart,
+  pageStart + PAGE_SIZE
+);
+
     return (
   <div className="dashboard-content">
-    <div className="collections-container">
+    <div className="col-root">
 
-            {/* TITLE */}
-            <div className="page-title-row">
-              <h2 className="page-main-title">Collections Report</h2>
-              <p className="page-subtitle">Detailed clinics and laboratories collection reports.</p>
+      {/* PAGE HEADER */}
+
+      <div className="col-page-header">
+        <div>
+          <h2>Collections Report</h2>
+
+          <p className="col-page-subtitle">
+            Detailed clinics and laboratories collection reports.
+          </p>
+        </div>
+      </div>
+
+      <div className="col-page-container">
+
+        {/* FILTERS */}
+
+        <div className="col-filter-container">
+
+          {/* FILTER ROW 1 */}
+
+          <div className="col-filter-row">
+
+            <div className="col-filter-group col-filter-grow">
+              <label className="col-filter-label">
+                Patient
+              </label>
+
+              <input
+                type="text"
+                placeholder="Search here…"
+                value={filters.patient}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    patient: e.target.value
+                  })
+                }
+              />
             </div>
 
-            {/* FILTERS ROW 1 */}
-            {/* FILTERS */}
-            <div className="collections-filter-panel">
-              <div className="reports-filters">
-              <div className="filter-item wide">
-                <label>Associates</label>
-                <select
-                  value={filters.associates}
-                  onChange={(e) => setFilters({ ...filters, associates: e.target.value })}
-                >
-                  <option>All Associates</option>
-                </select>
-              </div>
-              <div className="filter-item wide">
-                <label>Clinic</label>
-                <select
-                  value={filters.clinic}
-                  onChange={(e) => setFilters({ ...filters, clinic: e.target.value })}
-                >
-                  <option>All Clinics</option>
-                  <option>Hagonoy</option>
-                  <option>Paombong</option>
-                </select>
-              </div>
-              <div className="filter-item wide">
-                <label>Laboratory</label>
-                <select
-                  value={filters.laboratory}
-                  onChange={(e) => setFilters({ ...filters, laboratory: e.target.value })}
-                >
-                  <option>All Laboratories</option>
-                </select>
-              </div>
-              <div className="filter-item wide">
-                <label>Payment Type</label>
-                <select
-                  value={filters.paymentType}
-                  onChange={(e) => setFilters({ ...filters, paymentType: e.target.value })}
-                >
-                  <option>
-  All Payment Types
-</option>
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Associates
+              </label>
 
-<option value="cash">
-  Cash
-</option>
-
-<option value="gcash">
-  GCash
-</option>
-
-<option value="visa">
-  Visa
-</option>
-
-<option value="mastercard">
-  Mastercard
-</option>
-                </select>
-              </div>
-            </div>
-
-            {/* FILTERS ROW 2 */}
-            <div className="reports-filters" style={{ marginTop: "-8px" }}>
-              <div className="filter-item">
-                <label>Date From</label>
-                <input
-                  type="date"
-                  value={filters.from}
-                  onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-                />
-              </div>
-              <div className="filter-item">
-                <label>Date To</label>
-                <input
-                  type="date"
-                  value={filters.to}
-                  onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-                />
-              </div>
-              <div className="filter-item search-item">
-                <label>Patient</label>
-                <input
-                  type="text"
-                  placeholder="Search here"
-                  value={filters.patient}
-                  onChange={(e) => setFilters({ ...filters, patient: e.target.value })}
-                />
-              </div>
-              <button
-  className="btn-show"
-  onClick={loadCollections}
->
-  Show Report
-</button>
-              <button
-                type="button"
-                className="btn-export"
-                onClick={handleExportReport}
+              <select
+                value={filters.associates}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    associates: e.target.value
+                  })
+                }
               >
-                <i className="bi bi-download"></i>
-                Export Report
-              </button>
-                </div>
-              </div>
-
-              {/* META ROW */}
-            <div className="report-meta-row">
-              <p className="total-amount">
-                Total Amount: <span>{totalAmount}</span>
-              </p>
-              <p className="rows-count">
-                Rows Count: <span>{rowsCount}</span>
-              </p>
+                <option>All Associates</option>
+              </select>
             </div>
 
-            {/* TABLE */}
-            <div className="report-table-wrap">
-              <table className="report-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Patient</th>
-                    <th>Clinic</th>
-                    <th>Payment Type</th>
-                    <th>Reference #</th>
-                    <th>Amount</th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} style={{ textAlign: "center", color: "#bbb", fontStyle: "italic", padding: "20px" }}>
-                        No records found
-                      </td>
-                    </tr>
-                  ) : (
-                    rows.map((row, i) => (
-                      <tr key={i}>
-                        <td>{row.date}</td>
-                        <td>{row.patient}</td>
-                        <td>{row.clinic}</td>
-                        <td>{row.paymentType}</td>
-                        <td>{row.referenceNo}</td>
-                        <td>
-                          ₱ {Number(
-                            row.amount || 0
-                            ).toLocaleString()}
-                            </td>
-                            <td>
-                          <span
-                            className={`collection-remark-badge ${
-                              (() => {
-                                const remark = String(row.remarks ?? "")
-                                  .trim()
-                                  .toLowerCase();
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Clinic
+              </label>
 
-                                if (["paid", "completed", "settled"].includes(remark)) {
-                                  return "remark-success";
-                                }
-
-                                if (["partial", "partially paid", "partial payment"].includes(remark)) {
-                                  return "remark-warning";
-                                }
-
-                                if (["unpaid", "failed", "rejected", "cancelled"].includes(remark)) {
-                                  return "remark-danger";
-                                }
-
-                                if (["refunded", "refund"].includes(remark)) {
-                                  return "remark-info";
-                                }
-
-                                return "remark-neutral";
-                              })()
-                            }`}
-                          >
-                            {row.remarks ?? "-"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+              <select
+                value={filters.clinic}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    clinic: e.target.value
+                  })
+                }
+              >
+                <option>All Clinics</option>
+                <option>Hagonoy</option>
+                <option>Paombong</option>
+              </select>
             </div>
 
-            {/* PAGINATION */}
-            <div className="report-pagination">
-              <button
-                className="page-btn"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Laboratory
+              </label>
+
+              <select
+                value={filters.laboratory}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    laboratory: e.target.value
+                  })
+                }
               >
-                « Previous
-              </button>
-              {renderPagination()}
-              <button
-                className="page-btn"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
+                <option>All Laboratories</option>
+              </select>
+            </div>
+
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Payment Type
+              </label>
+
+              <select
+                value={filters.paymentType}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    paymentType: e.target.value
+                  })
+                }
               >
-                Next »
-              </button>
+                <option>All Payment Types</option>
+                <option value="cash">Cash</option>
+                <option value="gcash">GCash</option>
+                <option value="visa">Visa</option>
+                <option value="mastercard">Mastercard</option>
+              </select>
             </div>
 
           </div>
+
+          {/* FILTER ROW 2 */}
+
+          <div className="col-filter-row">
+
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Date From
+              </label>
+
+              <input
+                type="date"
+                value={filters.from}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    from: e.target.value
+                  })
+                }
+              />
+            </div>
+
+            <div className="col-filter-group">
+              <label className="col-filter-label">
+                Date To
+              </label>
+
+              <input
+                type="date"
+                value={filters.to}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    to: e.target.value
+                  })
+                }
+              />
+            </div>
+
+            <button
+              type="button"
+              className="col-btn-show"
+              onClick={loadCollections}
+              disabled={loadingCollections}
+            >
+              {loadingCollections
+                ? "Loading…"
+                : "Show Report"}
+            </button>
+
+            <button
+              type="button"
+              className="col-btn-export"
+              onClick={handleExportReport}
+              disabled={
+                loadingCollections ||
+                Boolean(collectionError) ||
+                rows.length === 0
+              }
+            >
+              <i
+                className="bi bi-download"
+                aria-hidden="true"
+              ></i>
+
+              Export Report
+            </button>
+
+          </div>
+
         </div>
-  );
+
+        {/* REPORT SUMMARY */}
+
+        <div className="col-meta-row">
+
+          <span className="col-meta-item">
+            Total Collected:{" "}
+            <strong>
+              {loadingCollections || collectionError
+                ? "—"
+                : totalAmount}
+            </strong>
+          </span>
+
+          <span className="col-meta-item">
+            Rows Count:{" "}
+            <strong>
+              {loadingCollections || collectionError
+                ? "—"
+                : rowsCount}
+            </strong>
+          </span>
+
+        </div>
+
+        {/* COLLECTIONS TABLE */}
+
+        <div className="col-table-wrap">
+
+          <div className="col-th">
+            <span>Date</span>
+            <span>Patient</span>
+            <span>Clinic</span>
+            <span>Payment Type</span>
+            <span>Reference #</span>
+            <span>Amount</span>
+            <span>Remarks</span>
+          </div>
+
+          {loadingCollections ? (
+
+            <div
+              className="col-empty col-loading"
+              role="status"
+            >
+              Loading collection records…
+            </div>
+
+          ) : collectionError ? (
+
+            <div
+              className="col-error"
+              role="alert"
+            >
+              {collectionError}
+            </div>
+
+          ) : visibleRows.length === 0 ? (
+
+            <div className="col-empty">
+              No records found.
+            </div>
+
+          ) : (
+
+            visibleRows.map((row, i) => (
+
+              <div
+                key={pageStart + i}
+                className="col-td"
+              >
+
+                <span title={row.date}>
+                  {row.date}
+                </span>
+
+                <span title={row.patient}>
+                  {row.patient}
+                </span>
+
+                <span title={row.clinic}>
+                  {row.clinic}
+                </span>
+
+                <span title={row.paymentType}>
+                  {row.paymentType}
+                </span>
+
+                <span title={row.referenceNo}>
+                  {row.referenceNo}
+                </span>
+
+                <span>
+                  ₱ {Number(
+                    row.amount || 0
+                  ).toLocaleString()}
+                </span>
+
+                <span>
+                  <span
+                    className={`collection-remark-badge ${getRemarkClass(row.remarks)}`}
+                    title={row.remarks ?? "-"}
+                  >
+                    {row.remarks ?? "-"}
+                  </span>
+                </span>
+
+              </div>
+
+            ))
+
+          )}
+
+        </div>
+
+        {/* PAGINATION */}
+
+        <div className="col-pagination">
+
+          <span className="col-page-info">
+
+            {loadingCollections
+              ? "Loading records…"
+              : collectionError
+                ? "Unable to load records"
+                : rows.length > 0
+                  ? `Showing ${pageStart + 1}–${Math.min(
+                      pageStart + PAGE_SIZE,
+                      rows.length
+                    )} of ${rows.length}`
+                  : "No records"}
+
+          </span>
+
+          <div className="col-page-controls">
+
+            <button
+              type="button"
+              className={`col-page-btn${currentPage === 1 ? " col-page-disabled" : ""}`}
+              onClick={() =>
+                currentPage > 1 &&
+                setCurrentPage(currentPage - 1)
+              }
+              disabled={
+                currentPage === 1 ||
+                loadingCollections ||
+                Boolean(collectionError)
+              }
+              aria-label="Previous page"
+            >
+              ‹
+            </button>
+
+            {!collectionError && renderPagination()}
+
+            <button
+              type="button"
+              className={`col-page-btn${currentPage >= totalPages ? " col-page-disabled" : ""}`}
+              onClick={() =>
+                currentPage < totalPages &&
+                setCurrentPage(currentPage + 1)
+              }
+              disabled={
+                currentPage >= totalPages ||
+                loadingCollections ||
+                Boolean(collectionError)
+              }
+              aria-label="Next page"
+            >
+              ›
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </div>
+);
 }
 
 export default Collections;

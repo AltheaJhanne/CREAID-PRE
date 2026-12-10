@@ -1,285 +1,356 @@
-
-/* ========================================
-   PATIENT APPOINTMENTS REPORT
-   DENTCONNECT COMPACT DESIGN
-======================================== */
-
-.appointments-container {
-  background: transparent;
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap");
+.appoint-root
+{
   padding: 24px;
-  font-family: 'DM Sans', sans-serif;
+  background: #f4f2ff;
+  min-height: 100vh;
+  box-sizing: border-box;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
-
-/* PAGE HEADING */
-
-.appointments-container .page-title-row {
+.appoint-page-header
+{
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 20px;
 }
-
-.appointments-container .page-main-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 32px;
+.appoint-page-header h2
+{
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-size: 1.6rem;
   font-weight: 700;
   color: #150e43;
   margin: 0;
-  line-height: 1.25;
 }
+.appoint-page-container
+{
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 24px rgba(21,14,67,0.08);
+  border: 1px solid #ebe8f7;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.appoint-filter-container
+{
+  background: #faf9ff;
+  border: 1px solid #ebe8f7;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.appoint-filter-row
+{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.appoint-filter-group
+{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 140px;
+}
+.appoint-filter-grow
+{
+  flex: 2;
+}
+.appoint-filter-label
+{
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6e6a8a;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  white-space: nowrap;
+}
+.appoint-filter-group input,
+.appoint-filter-group select
+{
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid #ebe8f7;
+  border-radius: 8px;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #150e43;
+  background: #ffffff;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.appoint-filter-group input:focus,
+.appoint-filter-group select:focus
+{
+  border-color: #fa1377;
+  box-shadow: 0 0 0 3px rgba(250,19,119,0.06);
+}
+.appoint-btn-show
+{
+  flex-shrink: 0;
+  align-self: flex-end;
+  height: 36px;
+  padding: 0 18px;
+  background: linear-gradient(135deg, #fa1377, #d40b62);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.appoint-btn-show:hover
+{
+  box-shadow: 0 6px 16px rgba(250,19,119,0.35);
+  transform: translateY(-1px);
+}
+.appoint-table-wrap
+{
+  border-radius: 12px;
+  border: 1.5px solid #ebe8f7;
+  overflow: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #ffffff;
+}
+.appoint-th,
+.appoint-td
+{
+  display: grid;
+  grid-template-columns: 1.6fr 1.8fr 1fr 1.2fr 2fr 1.5fr;
+  padding: 10px 16px;
+  align-items: center;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  gap: 8px;
+  min-width: 950px;
+  box-sizing: border-box;
+}
+.appoint-th
+{
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #a9a5c0;
+  background: #faf9ff;
+  border-bottom: 1.5px solid #ebe8f7;
+}
+.appoint-td
+{
+  font-size: 13px;
+  color: #150e43;
+  border-top: 1px solid #ebe8f7;
+  transition: background 0.2s ease;
+}
+.appoint-th span,
+.appoint-td span
+{
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appoint-td:hover
+{
+  background: #faf9ff;
+}
+.appoint-empty
+{
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #a9a5c0;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.appoint-badge
+{
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.appoint-badge-confirmed
+{
+  background: #d4edda;
+  color: #155724;
+}
+.appoint-badge-finished
+{
+  background: #dbeafe;
+  color: #1e40af;
+}
+.appoint-badge-cancelled
+{
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.appoint-badge-pending
+{
+  background: #fef3c7;
+  color: #92400e;
+}
+.appoint-pagination
+{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.appoint-page-info
+{
+  font-size: 0.75rem;
+  color: #6e6a8a;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.appoint-page-controls
+{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.appoint-page-btn
+{
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 1.5px solid #ebe8f7;
+  border-radius: 7px;
+  background: transparent;
+  color: #150e43;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.appoint-page-btn:hover:not(.appoint-page-active):not(.appoint-page-disabled)
+{
+  background: #faf9ff;
+  border-color: #ebe8f7;
+}
+.appoint-page-active
+{
+  background: linear-gradient(135deg, #fa1377, #d40b62);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(250,19,119,0.3);
+}
+.appoint-page-disabled
+{
+  opacity: 0.4;
+  cursor: default;
+}
+.appoint-page-ellipsis
+{
+  font-size: 13px;
+  color: #6e6a8a;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  padding: 0 4px;
+}
+@media (max-width: 768px)
+{
+  .appoint-filter-row
+  {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .appoint-filter-group,
+  .appoint-filter-grow
+  {
+    min-width: unset;
+    flex: unset;
+    width: 100%;
+  }
+  .appoint-pagination
+  {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .appoint-page-header h2
+  {
+    font-size: 1.3rem;
+  }
+}
+/* APPOINTMENTS REPORT - ADDITIONAL UX */
 
-.appointments-container .page-subtitle {
+.appoint-page-subtitle {
   margin: 5px 0 0;
   color: #7c7698;
   font-size: 13px;
 }
 
-/* WHITE REPORT CONTENT CARD */
-
-.appointments-container .appointments-filter-panel {
-  background: #faf9fe;
-  border: 1.5px solid #ede9f8;
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
-}
-
-/* FILTER GRID */
-
-.appointments-container .reports-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-  margin: 0;
-}
-
-.appointments-container .reports-filters + .reports-filters {
-  margin-top: 12px;
-}
-
-.appointments-container .filter-item {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.appointments-container .filter-item label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #6e6a84;
-  margin: 0;
-}
-
-.appointments-container .filter-item input,
-.appointments-container .filter-item select {
+.appoint-filter-group input,
+.appoint-filter-group select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 38px;
-  border: 1.5px solid #ede9f8;
-  border-radius: 8px;
-  padding: 0 12px;
-  background: white;
-  color: #150e43;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 13px;
-  outline: none;
 }
 
-.appointments-container .filter-item input:focus,
-.appointments-container .filter-item select:focus {
-  border-color: #FA1377;
-}
-
-/* PATIENT SEARCH */
-
-.appointments-container .search-item {
-  grid-column: span 2;
-}
-
-/* SHOW REPORT BUTTON */
-
-.appointments-container .appointment-btn-show {
-  height: 38px;
-  width: 100%;
-  padding: 0 18px;
-  border: none;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #FA1377, #d60d68);
-  color: white;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  align-self: end;
-  transition: 0.2s ease;
-}
-
-.appointments-container .appointment-btn-show:hover {
-  box-shadow: 0 4px 12px rgba(250, 19, 119, 0.2);
-}
-
-/* REPORT SUMMARY */
-
-.appointments-container .report-meta-row {
-  display: flex;
-  align-items: center;
-  background: #faf9fe;
-  border: 1.5px solid #ede9f8;
-  border-radius: 10px;
-  padding: 10px 16px;
-  margin: 0 0 16px;
-}
-
-.appointments-container .rows-count {
-  margin: 0;
-  color: #7c7698;
-  font-size: 13px;
-}
-
-.appointments-container .rows-count span {
-  color: #150e43;
-  font-weight: 700;
-}
-
-/* REPORT TABLE */
-
-.appointments-container .report-table-wrap {
-  background: white;
-  border: 1.5px solid #ede9f8;
-  border-radius: 12px;
-  overflow-x: auto;
-}
-
-.appointments-container .report-table {
-  width: 100%;
-  min-width: 800px;
-  border-collapse: collapse;
-  font-family: 'DM Sans', sans-serif;
-}
-
-.appointments-container .report-table th {
-  padding: 11px 14px;
-  text-align: left;
-  background: #faf9fe;
-  color: #9a94b3;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid #ede9f8;
-}
-
-.appointments-container .report-table td {
-  padding: 11px 14px;
-  color: #150e43;
-  font-size: 13px;
-  border-top: 1px solid #f0edf8;
-}
-
-.appointments-container .report-table tbody tr:hover {
-  background: #faf9fe;
-}
-
-/* STATUS CAPSULES */
-
-.appointments-container .badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 11px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-  text-transform: capitalize;
-}
-
-.appointments-container .badge-confirmed {
-  background: #d4edda;
-  color: #155724 !important;
-}
-
-.appointments-container .badge-finished {
-  background: #dbeafe;
-  color: #1e40af !important;
-}
-
-.appointments-container .badge-cancelled {
-  background: #fee2e2;
-  color: #b91c1c !important;
-}
-
-.appointments-container .badge-pending {
-  background: #fef3c7;
-  color: #92400e !important;
-}
-
-/* PAGINATION */
-
-.appointments-container .report-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 16px;
-}
-
-.appointments-container .page-btn {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1.5px solid #ede9f8;
-  border-radius: 8px;
-  background: white;
-  color: #150e43;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.appointments-container .page-btn.active {
-  background: #FA1377;
-  color: white;
-  border-color: #FA1377;
-}
-
-.appointments-container .page-btn:hover:not(:disabled) {
-  border-color: #FA1377;
-}
-
-.appointments-container .page-btn:disabled {
-  opacity: 0.4;
+.appoint-btn-show:disabled,
+.appoint-page-btn:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
-/* RESPONSIVE */
+.appoint-loading::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border: 2px solid #ebe8f7;
+  border-top-color: #FA1377;
+  border-radius: 50%;
+  animation: appoint-spin 0.8s linear infinite;
+}
 
-@media (max-width: 992px) {
-  .appointments-container .reports-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .appointments-container .search-item {
-    grid-column: span 2;
+@keyframes appoint-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@media (max-width: 600px) {
-  .appointments-container {
-    padding: 16px;
-  }
+.appoint-error {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #b91c1c;
+  background: #fff5f5;
+}
 
-  .appointments-container .page-main-title {
-    font-size: 26px;
-  }
+.appoint-td .appoint-badge {
+  overflow: visible;
+  text-overflow: clip;
+}
 
-  .appointments-container .reports-filters {
-    grid-template-columns: 1fr;
-  }
+.appoint-th > span,
+.appoint-td > span {
+  min-width: 0;
+}
 
-  .appointments-container .search-item {
-    grid-column: auto;
+@media (prefers-reduced-motion: reduce) {
+  .appoint-loading::before {
+    animation: none;
   }
 }

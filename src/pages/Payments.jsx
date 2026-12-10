@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "bootstrap-icons/font/bootstrap-icons.css";
 import "../styles/payment.css";
 import {
   getPaymentsApi,
@@ -21,6 +22,7 @@ from "../api/services";
 import { jsPDF } from "jspdf";
 
 import axios from "axios";
+import { useNotifications } from "../Context/NotificationContext";
 
 const AVATAR_PALETTES = [
   { bg: "#fce4ec", color: "#c62828" },
@@ -58,9 +60,9 @@ function formatStatus(status = "")
   }
 }
 
-function getInitials(name = "")
+function getInitials(name)
 {
-  return name
+  return (name || "")
     .trim()
     .split(" ")
     .slice(0, 2)
@@ -69,10 +71,10 @@ function getInitials(name = "")
     .toUpperCase();
 }
 
-function getAvatarPalette(name = "")
+function getAvatarPalette(name)
 {
   const index =
-    name.charCodeAt(0) %
+    ((name || "").charCodeAt(0) || 0) %
     AVATAR_PALETTES.length;
 
   return AVATAR_PALETTES[index];
@@ -82,7 +84,11 @@ const PAGE_SIZE = 6;
 
 function Payment() 
 {
+  const { refreshNotifications } = useNotifications();
+
   const [payments, setPayments] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(true);
+  const [loadingServices, setLoadingServices] = useState(false);
   const [highlightedId, setHighlightedId] =
 useState(
   localStorage.getItem(
@@ -132,6 +138,8 @@ async function handleMarkPaid()
     await loadPayments();
 
     handleCancel();
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -150,6 +158,8 @@ async function handleCancelPayment()
     await loadPayments();
 
     handleCancel();
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -175,6 +185,8 @@ async function handleNotPerformed(service)
     {
       await handleEdit(updatedPayment);
     }
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -182,9 +194,7 @@ async function handleNotPerformed(service)
   }
 }
 
-async function handlePerformed(
-  service
-)
+async function handlePerformed(service)
 {
   try
   {
@@ -195,6 +205,8 @@ async function handlePerformed(
     await handleEdit(
       editingPayment
     );
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -206,28 +218,23 @@ async function loadPayments()
 {
   try
   {
-    const response =
-      await getPaymentsApi();
+    setLoadingPayments(true);
 
-    const list =
-      response.payments || [];
-
-    console.log(
-      "STATUSES:",
-      list.map(
-        p => p.payment_status
-      )
-    );
+    const response = await getPaymentsApi();
+    const list = response.payments || [];
 
     setPayments(list);
 
     return list;
   }
-  catch(error)
+  catch (error)
   {
     console.error(error);
-
     return [];
+  }
+  finally
+  {
+    setLoadingPayments(false);
   }
 }
 
@@ -397,37 +404,28 @@ async function loadServices()
   }
 }
 
-  async function handleEdit(p)
+async function handleEdit(p)
 {
   setEditingPayment(p);
   setEditForm({ ...p });
 
   try
   {
+    setLoadingServices(true);
+
     const response =
-      await getAppointmentServicesApi(
-        p.id
-      );
+      await getAppointmentServicesApi(p.id);
 
-    console.log(
-      "SERVICES:",
-      response.services
-    );
-
-    console.log(
-  "EDIT PAYMENT:",
-  p
-);
-
-    setServices(
-      response.services || []
-    );
+    setServices(response.services || []);
   }
-  catch(error)
+  catch (error)
   {
     console.error(error);
-
     setServices([]);
+  }
+  finally
+  {
+    setLoadingServices(false);
   }
 }
 
@@ -707,6 +705,8 @@ function handleGenerateOfficialReceipt()
   setEditingPayment(null);
   setEditForm({});
   setServices([]);
+  setShowAddService(false);
+  setShowReceipt(false);
 }
 
 async function handleUndoPaid()
@@ -737,6 +737,8 @@ async function handleUndoPaid()
         updatedPayment
       );
     }
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -755,6 +757,8 @@ async function handleReinstate()
     await loadPayments();
 
     handleCancel();
+
+    refreshNotifications();
   }
   catch(error)
   {
@@ -762,7 +766,68 @@ async function handleReinstate()
   }
 }
 
-  return (
+const pendingCount = filteredPayments.filter(p =>
+  ["pending", "downpayment_paid"].includes(
+    (p.payment_status || "").toLowerCase()
+  )
+).length;
+
+const isCancelled =
+  editForm.payment_status === "cancelled";
+
+const isPaid =
+  editForm.payment_status === "paid";
+
+const isRejected =
+  editForm.status === "rejected";
+
+const isEditable =
+  !isCancelled && !isPaid && !isRejected;
+
+const receiptUrl =
+  `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/receipts/${editForm.receipt_url}`;
+
+function isRejectedPayment(p) {
+  return p.status === "cancelled" &&
+    !!p.rejection_reason;
+}
+
+async function handleAddService(service)
+{
+  try
+  {
+    setAddingServiceId(service.id);
+
+    await addServiceToPaymentApi(
+      editingPayment.id,
+      service.id
+    );
+
+    const updatedPayments = await loadPayments();
+
+    const updatedPayment = updatedPayments.find(
+      p => p.id === editingPayment.id
+    );
+
+    await handleEdit(
+      updatedPayment || editingPayment
+    );
+
+    setShowAddService(false);
+
+    refreshNotifications();
+  }
+  catch (error)
+  {
+    console.error("Error adding service:", error);
+  }
+  finally
+  {
+    setAddingServiceId(null);
+  }
+}
+
+    return (
     <div className="users-content">
       <div className="users-page-header">
         <h2>Payment</h2>
@@ -770,194 +835,66 @@ async function handleReinstate()
 
       <div className="users-page-container">
 
-      <div className="payment-toolbar">
+        <div className="payment-toolbar">
+          <div className="payment-search-wrap">
+            <svg className="payment-search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="text" className="payment-search-input" placeholder="Search patient, payment method, or status..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
 
-  <div className="payment-search-wrap">
+          <select className="payment-clinic-filter" value={clinicFilter} onChange={(e) => setClinicFilter(e.target.value)}>
+            <option value="All">All Clinics</option>
+            <option value="Hagonoy">Hagonoy</option>
+            <option value="Paombong">Paombong</option>
+          </select>
 
-  <svg
-    className="payment-search-icon"
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <circle cx="11" cy="11" r="8"/>
-    <line
-      x1="21"
-      y1="21"
-      x2="16.65"
-      y2="16.65"
-    />
-  </svg>
+          <select className="payment-filter-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+            <option value="">All Statuses</option>
+            <option value="today">Today</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
 
-  <input
-    type="text"
-    className="payment-search-input"
-    placeholder="Search patient, payment method, or status..."
-    value={searchTerm}
-    onChange={(e) =>
-      setSearchTerm(
-        e.target.value
-      )
-    }
-  />
+          <select className="payment-filter-select" value={filterMethod} onChange={(e) => setFilterMethod(e.target.value)}>
+            <option value="">All Methods</option>
+            <option value="gcash">GCash</option>
+            <option value="cash">Cash</option>
+            <option value="visa">Visa</option>
+            <option value="mastercard">Mastercard</option>
+            <option value="jcb">JCB</option>
+            <option value="card">Card</option>
+          </select>
+        </div>
 
-</div>
+        <div className="payment-metrics">
+          <div className="payment-metric-card">
+            <div className="pmc-label">Total Collected</div>
+            <div className="pmc-value">₱{totalCollected.toLocaleString()}</div>
+            <div className="pmc-sub">{paidCount} paid records</div>
+          </div>
 
-  <select
-  className="payment-clinic-filter"
-  value={clinicFilter}
-  onChange={(e) =>
-    setClinicFilter(
-      e.target.value
-    )
-  }
->
-  <option value="All">
-    All Clinics
-  </option>
+          <div className="payment-metric-card">
+            <div className="pmc-label">Outstanding</div>
+            <div className="pmc-value">₱{totalOutstanding.toLocaleString()}</div>
+            <div className="pmc-sub">Remaining balances</div>
+          </div>
 
-  <option value="Hagonoy">
-    Hagonoy
-  </option>
+          <div className="payment-metric-card">
+            <div className="pmc-label">Pending</div>
+            <div className="pmc-value">{pendingCount}</div>
+            <div className="pmc-sub">Awaiting full payment</div>
+          </div>
 
-  <option value="Paombong">
-    Paombong
-  </option>
-</select>
-<select
-  className="payment-filter-select"
-  value={filterStatus}
-  onChange={(e) =>
-    setFilterStatus(
-      e.target.value
-    )
-  }
->
-  <option value="">
-    All Statuses
-  </option>
+          <div className="payment-metric-card">
+            <div className="pmc-label">Total Records</div>
+            <div className="pmc-value">{filteredPayments.length}</div>
+            <div className="pmc-sub">Payment entries · {cancelledCount} cancelled</div>
+          </div>
+        </div>
 
-  <option value="today">
-  Today
-</option>
-
-  <option value="paid">
-    Paid
-  </option>
-
-  <option value="pending">
-    Pending
-  </option>
-
-  <option value="cancelled">
-    Cancelled
-  </option>
-</select>
-
-<select
-  className="payment-filter-select"
-  value={filterMethod}
-  onChange={(e) =>
-    setFilterMethod(
-      e.target.value
-    )
-  }
->
-  <option value="">
-    All Methods
-  </option>
-
-  <option value="gcash">
-    GCash
-  </option>
-
-  <option value="cash">
-    Cash
-  </option>
-
-  <option value="visa">
-    Visa
-  </option>
-
-  <option value="mastercard">
-    Mastercard
-  </option>
-
-  <option value="jcb">
-    JCB
-  </option>
-
-  <option value="card">
-    Card
-  </option>
-</select>
-</div>
-
-<div className="payment-metrics">
-
-  <div className="payment-metric-card">
-    <div className="pmc-label">
-      Total Collected
-    </div>
-
-    <div className="pmc-value">
-      ₱{totalCollected.toLocaleString()}
-    </div>
-
-    <div className="pmc-sub">
-      {paidCount} paid records
-    </div>
-  </div>
-
-  <div className="payment-metric-card">
-    <div className="pmc-label">
-      Outstanding
-    </div>
-
-    <div className="pmc-value pmc-value--danger">
-      ₱{totalOutstanding.toLocaleString()}
-    </div>
-
-    <div className="pmc-sub">
-      Remaining balances
-    </div>
-  </div>
-
-  <div className="payment-metric-card">
-    <div className="pmc-label">
-      Total Records
-    </div>
-
-    <div className="pmc-value">
-      {filteredPayments.length}
-    </div>
-
-    <div className="pmc-sub">
-      Payment entries
-    </div>
-  </div>
-
-  <div className="payment-metric-card">
-    <div className="pmc-label">
-      Cancelled
-    </div>
-
-    <div className="pmc-value">
-      {cancelledCount}
-    </div>
-
-    <div className="pmc-sub">
-      Cancelled records
-    </div>
-  </div>
-
-</div>
         <div className="payment-table">
           <div className="payment-table-header">
             <span>Name</span>
@@ -970,629 +907,324 @@ async function handleReinstate()
             <span></span>
           </div>
 
-          {payments.length === 0 ? (
+          {loadingPayments ? (
+            <div className="users-empty"><span role="status">Loading payments...</span></div>
+          ) : paginatedPayments.length === 0 ? (
             <div className="users-empty">No payments found.</div>
           ) : (
-            paginatedPayments.map((p) => (
-              <div
-  key={p.id}
-  className={`payment-table-row ${
-    highlightedId === p.id
-      ? "highlight-payment"
-      : ""
-  }`}
->
-                <span className="payment-name-cell">
+            paginatedPayments.map((p) =>
+            {
+              const palette = getAvatarPalette(p.guest_name);
+              const rejected = isRejectedPayment(p);
 
-  <span
-    className="payment-avatar"
-    style={{
-      background:
-        getAvatarPalette(
-          p.guest_name || ""
-        ).bg,
-
-      color:
-        getAvatarPalette(
-          p.guest_name || ""
-        ).color
-    }}
-  >
-    {
-      getInitials(
-        p.guest_name
-      )
-    }
-  </span>
-
-  <span className="payment-name-text">
-    {p.guest_name}
-  </span>
-
-</span>
-                <span>{p.branch_id || "—"}</span>
-                <span className="payment-invoice-text">
-                {p.invoice_number || "-"}
-                </span>
-                <span className="payment-amount-text">
-                ₱{Number(p.total_amount).toLocaleString()}
-                </span>
-                <span className="payment-balance-text">
-                ₱{Number(p.remaining_balance).toLocaleString()}
-                </span>
-                <span>
-                  {p.payment_method}
+              return (
+                <div key={p.id} className={`payment-table-row ${highlightedId === p.id ? "payment-row-highlight" : ""}`}>
+                  <span className="payment-name-cell">
+                    <span className="payment-avatar" style={{ background: palette.bg, color: palette.color }}>{getInitials(p.guest_name)}</span>
+                    <span className="payment-name-text">{p.guest_name}</span>
                   </span>
-                <span
-  className={`payment-status ${
-    p.status === "cancelled" &&
-    p.rejection_reason
-      ? "payment-status-cancelled"
-      : `payment-status-${p.payment_status?.toLowerCase()}`
-  }`}
->
-  {
-    p.status === "cancelled" &&
-    p.rejection_reason
-    ? "Rejected"
-    : formatStatus(p.payment_status)
-  }
-</span>
-                <span className="payment-row-actions">
-                  <button
-  className="btn-edit-icon"
-  onClick={(e) => {
-
-    e.stopPropagation();
-
-    localStorage.removeItem(
-      "highlightPaymentId"
-    );
-
-    setHighlightedId(null);
-
-    handleEdit(p);
-  }}
->
-  <i className="bi bi-pencil-square" aria-hidden="true"></i>
-</button>
-                </span>
-              </div>
-            ))
+                  <span>{p.branch_id || "—"}</span>
+                  <span className="payment-invoice-text">{p.invoice_number || "-"}</span>
+                  <span className="payment-amount-text">₱{Number(p.total_amount).toLocaleString()}</span>
+                  <span className="payment-balance-text">₱{Number(p.remaining_balance).toLocaleString()}</span>
+                  <span>{p.payment_method}</span>
+                  <span className={`payment-status ${rejected ? "payment-status-cancelled" : `payment-status-${p.payment_status?.toLowerCase()}`}`}>
+                    {rejected ? "Rejected" : formatStatus(p.payment_status)}
+                  </span>
+                  <span className="payment-row-actions">
+                    <button className="payment-edit-btn" aria-label="Edit payment" onClick={(e) => { e.stopPropagation(); localStorage.removeItem("highlightPaymentId"); setHighlightedId(null); handleEdit(p); }}>
+                      <i className="bi bi-pencil-square" aria-hidden="true"></i>
+                    </button>
+                  </span>
+                </div>
+              );
+            })
           )}
         </div>
-      </div>
-      <div className="payment-pagination">
 
-  <span className="payment-pagination-info">
-    Showing
-    {" "}
-    {(currentPage - 1) *
-      PAGE_SIZE + 1}
-    -
-    {Math.min(
-      currentPage *
-      PAGE_SIZE,
-      filteredPayments.length
-    )}
-    {" "}
-    of
-    {" "}
-    {filteredPayments.length}
-  </span>
-
-  <div className="payment-pagination-controls">
-
-  <button
-    className="payment-page-btn"
-    disabled={currentPage === 1}
-    onClick={() =>
-      setCurrentPage(currentPage - 1)
-    }
-  >
-    ‹
-  </button>
-
-  {pageNumbers.map((number) => (
-    <button
-      key={number}
-      className={`payment-page-btn ${
-        currentPage === number
-          ? "pagination-active"
-          : ""
-      }`}
-      onClick={() =>
-        setCurrentPage(number)
-      }
-    >
-      {number}
-    </button>
-  ))}
-
-  <button
-    className="payment-page-btn"
-    disabled={currentPage === totalPages}
-    onClick={() =>
-      setCurrentPage(currentPage + 1)
-    }
-  >
-    ›
-  </button>
-
-</div>
-
-</div>
-
-      {editingPayment && (
-  <div
-    className="modal-overlay"
-    onClick={handleCancel}
-  >
-    <div
-  className="payment-modal"
-  onClick={(e) => e.stopPropagation()}
->
-      <div className="modal-header">
-        <h3>Payment Details</h3>
-      </div>
-
-      
-<div className="modal-body payment-details-body">
-
-  {/* PATIENT INFORMATION + PAYMENT SUMMARY */}
-  <div className="payment-details-top">
-
-    {/* PATIENT INFORMATION */}
-    <section className="payment-details-card">
-      <div className="payment-details-section-heading">
-        <i className="bi bi-person-circle" aria-hidden="true"></i>
-        <h4>Patient Information</h4>
-      </div>
-
-      <div className="payment-details-patient">
-        <div className="payment-details-avatar">
-          {getInitials(editForm.guest_name)}
-        </div>
-
-        <div>
-          <h5>{editForm.guest_name || "—"}</h5>
-          <span>Patient</span>
-        </div>
-      </div>
-
-      <div className="payment-details-info-grid">
-        <div>
-          <label>Clinic Branch</label>
-          <p>{editForm.branch_id || "—"}</p>
-        </div>
-
-        <div>
-          <label>Appointment Date</label>
-          <p>{editForm.appointment_date || "—"}</p>
-        </div>
-
-        <div>
-          <label>Invoice Number</label>
-          <p>{editForm.invoice_number || "—"}</p>
-        </div>
-      </div>
-    </section>
-
-    {/* PAYMENT SUMMARY */}
-    <section className="payment-details-card">
-      <div className="payment-details-section-heading payment-details-purple">
-        <i className="bi bi-credit-card" aria-hidden="true"></i>
-        <h4>Payment Summary</h4>
-      </div>
-
-      <div className="payment-details-summary-grid">
-        <div className="payment-details-summary-field">
-          <label>Total Amount</label>
-          <p>
-            ₱{Number(editForm.total_amount || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="payment-details-summary-field">
-          <label>Amount Paid</label>
-          <p>
-            ₱{Number(editForm.amount_paid || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="payment-details-summary-field">
-          <label>Remaining Balance</label>
-          <p className="payment-details-balance">
-            ₱{Number(editForm.remaining_balance || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="payment-details-summary-field">
-          <label>Payment Status</label>
-          <p
-            className={`payment-status-display ${editForm.payment_status?.toLowerCase()}`}
-          >
-            {formatStatus(editForm.payment_status)}
-          </p>
-        </div>
-
-        <div className="payment-details-summary-field payment-details-full">
-          <label>Mode of Payment</label>
-
-          {editForm.status === "rejected" ? (
-            <p className="payment-details-readonly-method">
-              {editForm.payment_method || "—"}
-            </p>
-          ) : (
-            <select
-              className="modal-input"
-              value={editForm.payment_method || ""}
-              onChange={(e) =>
-                setEditForm({
-                  ...editForm,
-                  payment_method: e.target.value,
-                })
-              }
-            >
-              <option value="Cash">Cash</option>
-              <option value="GCash">GCash</option>
-              <option value="Card">Card</option>
-            </select>
-          )}
-        </div>
-      </div>
-    </section>
-  </div>
-
-  {/* SERVICES AVAILED */}
-  
-<section className="payment-details-card payment-details-services">
-  
-<div className="payment-details-section-heading pd-services-heading">
-  <div className="pd-services-heading-title">
-    <i className="bi bi-clipboard2-pulse" aria-hidden="true"></i>
-    <h4>Services Availed</h4>
-  </div>
-
-  {editForm.payment_status !== "cancelled" &&
-    editForm.payment_status !== "paid" &&
-    editForm.status !== "rejected" && (
-      <button
-        type="button"
-        className="pd-add-service-trigger"
-        onClick={() => setShowAddService(true)}
-      >
-        <i className="bi bi-plus-circle"></i>
-        Add Service
-      </button>
-    )}
-</div>
-
-  <div className="payment-details-service-table">
-    <div className="payment-details-service-header">
-      <span>Service Name</span>
-      <span>Price</span>
-      <span>Action</span>
-    </div>
-
-    {services.length > 0 ? (
-      services.map((service) => (
-        <div
-          className="payment-details-service-row"
-          key={service.id}
-        >
-          <span className="payment-details-service-name">
-            {service.service_name}
-
-            {service.service_status === "not_performed" && (
-              <span className="payment-details-not-performed-label">
-                Not Performed
-              </span>
-            )}
+        <div className="payment-pagination">
+          <span className="payment-pagination-info">
+            {filteredPayments.length > 0 ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredPayments.length)} of ${filteredPayments.length}` : "No payments"}
           </span>
 
-          <strong>
-            ₱{Number(service.price).toLocaleString()}
-          </strong>
+          <div className="payment-pagination-controls">
+            <button className="payment-page-btn" disabled={currentPage === 1 || loadingPayments} onClick={() => setCurrentPage(currentPage - 1)}>‹</button>
 
-          <div className="payment-details-service-action">
-            {editForm.payment_status !== "cancelled" &&
-            editForm.payment_status !== "paid" &&
-            editForm.status !== "rejected" ? (
-              service.service_status === "not_performed" ? (
-                <button
-                  type="button"
-                  className="btn-performed"
-                  onClick={() => handlePerformed(service)}
-                >
-                  Undo
-                </button>
+            {pageNumbers.map((item, idx) =>
+              item === "..." ? (
+                <span key={`ellipsis-${idx}`} className="payment-page-ellipsis">…</span>
               ) : (
-                <button
-                  type="button"
-                  className="btn-not-performed"
-                  onClick={() => handleNotPerformed(service)}
-                >
-                  Not Performed
-                </button>
+                <button key={item} className={`payment-page-btn ${currentPage === item ? "pagination-active" : ""}`} disabled={loadingPayments} onClick={() => setCurrentPage(item)}>{item}</button>
               )
-            ) : (
-              <span className="payment-details-no-action">—</span>
             )}
+
+            <button className="payment-page-btn" disabled={currentPage >= totalPages || loadingPayments} onClick={() => setCurrentPage(currentPage + 1)}>›</button>
           </div>
         </div>
-      ))
-    ) : (
-      <div className="payment-details-empty">
-        No services found.
-      </div>
-    )}
-  </div>
-</section>
-</div>
-
-{/* FOOTER ACTIONS */}
-<div className="modal-footer payment-details-footer">
-
-
-{/* ADD SERVICE SELECTION PANEL */}
-{showAddService && (
-  <div
-    className="pd-service-overlay"
-    onClick={() => setShowAddService(false)}
-  >
-    <div
-      className="pd-service-picker"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="pd-service-picker-header">
-        <div>
-          <h4>Select a Service</h4>
-          <p>Choose a service to add to this payment.</p>
-        </div>
-
-        <button
-          type="button"
-          className="pd-service-picker-close"
-          onClick={() => setShowAddService(false)}
-        >
-          <i className="bi bi-x-lg"></i>
-        </button>
       </div>
 
-      <div className="pd-service-picker-list">
-        {allServices.length > 0 ? (
-          allServices.map((service) => (
-            <div
-              className="pd-service-picker-item"
-              key={service.id}
-            >
-              <div className="pd-service-picker-info">
-                <span className="pd-service-picker-name">
-                  {service.name}
-                </span>
+      {editingPayment && (
+        <div className="payment-modal-overlay" onClick={handleCancel}>
+          <div className="payment-modal" onClick={(e) => e.stopPropagation()}>
 
-                <span className="pd-service-picker-price">
-                  ₱{Number(service.price || 0).toLocaleString()}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                className="pd-service-picker-add"
-                disabled={addingServiceId !== null}
-                onClick={async () => {
-                  try {
-                    setAddingServiceId(service.id);
-
-                    // Existing business process
-                    await addServiceToPaymentApi(
-                      editingPayment.id,
-                      service.id
-                    );
-
-                    // Existing payment and service refresh
-                    const updatedPayments = await loadPayments();
-
-                    const updatedPayment = updatedPayments.find(
-                      (p) => p.id === editingPayment.id
-                    );
-
-                    await handleEdit(
-                      updatedPayment || editingPayment
-                    );
-
-                    setShowAddService(false);
-                  } catch (error) {
-                    console.error(
-                      "Error adding service:",
-                      error
-                    );
-                  } finally {
-                    setAddingServiceId(null);
-                  }
-                }}
-              >
-                <i className="bi bi-plus-lg"></i>
-                {addingServiceId === service.id
-                  ? "Adding..."
-                  : "Add"}
-              </button>
+            <div className="payment-modal-header">
+              <h3>Payment Details</h3>
             </div>
-          ))
-        ) : (
-          <p className="pd-service-picker-empty">
-            No available services found.
-          </p>
-        )}
-      </div>
-    </div>
-  </div>
-)}
 
-  {/* ACTION BUTTONS */}
-  <div className="payment-details-footer-actions">
+            <div className="payment-modal-body">
+              <div className="payment-details-card">
 
-    {editForm.payment_status === "cancelled" ? (
-      <button
-        type="button"
-        className="payment-details-action payment-details-action-green"
-        onClick={handleReinstate}
-      >
-        <i className="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-        Reinstate Appointment
-      </button>
-    ) : (
-      editForm.payment_status !== "paid" &&
-      editForm.status !== "rejected" && (
-        <button
-          type="button"
-          className="payment-details-action payment-details-action-red"
-          onClick={handleCancelPayment}
-        >
-          <i className="bi bi-x-circle" aria-hidden="true"></i>
-          Cancel / No Show
-        </button>
-      )
-    )}
+                <section className="payment-details-section">
+                  <div className="payment-details-heading">
+                    <div className="payment-details-heading-title">
+                      <i className="bi bi-person-circle" aria-hidden="true"></i>
+                      <h4>Patient Information</h4>
+                    </div>
+                  </div>
 
-    {editForm.payment_status !== "cancelled" &&
-      editForm.status !== "rejected" &&
-      (editForm.payment_status === "paid" ? (
-        <button
-          type="button"
-          className="payment-details-action payment-details-action-amber"
-          onClick={handleUndoPaid}
-        >
-          <i className="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-          Undo Fully Paid
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="payment-details-action payment-details-action-green"
-          onClick={handleMarkPaid}
-        >
-          <i className="bi bi-check-circle" aria-hidden="true"></i>
-          Mark Fully Paid
-        </button>
-      ))}
+                  <div className="payment-details-content">
+                    <div className="payment-details-patient">
+                      <div className="payment-details-avatar">{getInitials(editForm.guest_name)}</div>
+                      <div>
+                        <h5>{editForm.guest_name || "—"}</h5>
+                        <span>Patient</span>
+                      </div>
+                    </div>
 
-    <button
-      type="button"
-      className="payment-details-action payment-details-action-purple"
-      onClick={handleGenerateInvoice}
-    >
-      <i className="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
-      Download Invoice PDF
-    </button>
+                    <div className="payment-details-info-grid">
+                      <div>
+                        <label>Clinic Branch</label>
+                        <p>{editForm.branch_id || "—"}</p>
+                      </div>
+                      <div>
+                        <label>Appointment Date</label>
+                        <p>{editForm.appointment_date || "—"}</p>
+                      </div>
+                      <div>
+                        <label>Invoice Number</label>
+                        <p>{editForm.invoice_number || "—"}</p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
 
-    {editForm.payment_status === "paid" && (
-      <button
-        type="button"
-        className="payment-details-action payment-details-action-purple"
-        onClick={handleGenerateOfficialReceipt}
-      >
-        <i className="bi bi-receipt" aria-hidden="true"></i>
-        Download Official Receipt
-      </button>
-    )}
+                <section className="payment-details-section">
+                  <div className="payment-details-heading">
+                    <div className="payment-details-heading-title">
+                      <i className="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                      <h4>Services Availed</h4>
+                    </div>
 
-    <button
-      type="button"
-      className="payment-details-action payment-details-action-pink"
-      onClick={() => setShowReceipt(true)}
-    >
-      <i className="bi bi-receipt-cutoff" aria-hidden="true"></i>
-      View Downpayment Receipt
-    </button>
+                    {isEditable && (
+                      <button type="button" className="pd-add-service-trigger" onClick={() => setShowAddService(true)}>
+                        <i className="bi bi-plus-circle"></i>
+                        Add Service
+                      </button>
+                    )}
+                  </div>
 
-    <button
-      type="button"
-      className="payment-details-action payment-details-action-close"
-      onClick={handleCancel}
-    >
-      <i className="bi bi-x-lg" aria-hidden="true"></i>
-      Close
-    </button>
+                  <div className="payment-details-content">
+                    <div className="payment-details-service-table">
+                      <div className="payment-details-service-header">
+                        <span>Service Name</span>
+                        <span>Price</span>
+                        <span>Action</span>
+                      </div>
 
-  </div>
-</div>
+                      {loadingServices ? (
+                        <div className="payment-details-empty"><span role="status">Loading services...</span></div>
+                      ) : services.length > 0 ? (
+                        services.map((service) => (
+                          <div className="payment-details-service-row" key={service.id}>
+                            <span className="payment-details-service-name">
+                              {service.service_name}
+                              {service.service_status === "not_performed" && <span className="payment-details-not-performed-label">Not Performed</span>}
+                            </span>
 
+                            <strong>₱{Number(service.price).toLocaleString()}</strong>
 
-      </div>
+                            <div className="payment-details-service-action">
+                              {isEditable ? (
+                                service.service_status === "not_performed" ? (
+                                  <button type="button" className="payment-btn-performed" onClick={() => handlePerformed(service)}>Undo</button>
+                                ) : (
+                                  <button type="button" className="payment-btn-not-performed" onClick={() => handleNotPerformed(service)}>Not Performed</button>
+                                )
+                              ) : (
+                                <span className="payment-details-no-action">—</span>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="payment-details-empty">No services found.</div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+
+                <section className="payment-details-section">
+                  <div className="payment-details-heading">
+                    <div className="payment-details-heading-title">
+                      <i className="bi bi-credit-card" aria-hidden="true"></i>
+                      <h4>Payment Summary</h4>
+                    </div>
+                  </div>
+
+                  <div className="payment-details-content">
+                    <div className="payment-details-summary-grid">
+                      <div className="payment-details-summary-field">
+                        <label>Total Amount</label>
+                        <p>₱{Number(editForm.total_amount || 0).toLocaleString()}</p>
+                      </div>
+
+                      <div className="payment-details-summary-field">
+                        <label>Amount Paid</label>
+                        <p>₱{Number(editForm.amount_paid || 0).toLocaleString()}</p>
+                      </div>
+
+                      <div className="payment-details-summary-field">
+                        <label>Remaining Balance</label>
+                        <p className="payment-details-balance">₱{Number(editForm.remaining_balance || 0).toLocaleString()}</p>
+                      </div>
+
+                      <div className="payment-details-summary-field">
+                        <label>Payment Status</label>
+                        <p className={`payment-status-display ${editForm.payment_status?.toLowerCase()}`}>{formatStatus(editForm.payment_status)}</p>
+                      </div>
+
+                      <div className="payment-details-summary-field payment-details-span-2">
+                        <label>Mode of Payment</label>
+                        {isRejected ? (
+                          <p className="payment-details-readonly-method">{editForm.payment_method || "—"}</p>
+                        ) : (
+                          <select className="payment-modal-input" value={editForm.payment_method || ""} onChange={(e) => setEditForm({ ...editForm, payment_method: e.target.value })}>
+                            <option value="Cash">Cash</option>
+                            <option value="GCash">GCash</option>
+                            <option value="Card">Card</option>
+                          </select>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+              </div>
+            </div>
+
+            <div className="payment-modal-footer">
+
+              {isCancelled ? (
+                <button type="button" className="payment-details-action payment-details-action-green" onClick={handleReinstate}>
+                  <i className="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                  Reinstate Appointment
+                </button>
+              ) : (
+                isEditable && (
+                  <button type="button" className="payment-details-action payment-details-action-red" onClick={handleCancelPayment}>
+                    <i className="bi bi-x-circle" aria-hidden="true"></i>
+                    Cancel / No Show
+                  </button>
+                )
+              )}
+
+              {!isCancelled && !isRejected && (
+                isPaid ? (
+                  <button type="button" className="payment-details-action payment-details-action-amber" onClick={handleUndoPaid}>
+                    <i className="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    Undo Fully Paid
+                  </button>
+                ) : (
+                  <button type="button" className="payment-details-action payment-details-action-green" onClick={handleMarkPaid}>
+                    <i className="bi bi-check-circle" aria-hidden="true"></i>
+                    Mark Fully Paid
+                  </button>
+                )
+              )}
+
+              <button type="button" className="payment-details-action payment-details-action-purple" onClick={handleGenerateInvoice}>
+                <i className="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                Download Invoice PDF
+              </button>
+
+              {isPaid && (
+                <button type="button" className="payment-details-action payment-details-action-purple" onClick={handleGenerateOfficialReceipt}>
+                  <i className="bi bi-receipt" aria-hidden="true"></i>
+                  Download Official Receipt
+                </button>
+              )}
+
+              <button type="button" className="payment-details-action payment-details-action-pink" onClick={() => setShowReceipt(true)}>
+                <i className="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                View Downpayment Receipt
+              </button>
+
+              <button type="button" className="payment-details-action payment-details-action-close" onClick={handleCancel}>
+                <i className="bi bi-x-lg" aria-hidden="true"></i>
+                Close
+              </button>
+
+            </div>
+
+            {showAddService && (
+              <div className="pd-service-overlay" onClick={() => setShowAddService(false)}>
+                <div className="pd-service-picker" onClick={(e) => e.stopPropagation()}>
+                  <div className="pd-service-picker-header">
+                    <div>
+                      <h4>Select a Service</h4>
+                      <p>Choose a service to add to this payment.</p>
+                    </div>
+
+                    <button type="button" className="pd-service-picker-close" onClick={() => setShowAddService(false)}>
+                      <i className="bi bi-x-lg"></i>
+                    </button>
+                  </div>
+
+                  <div className="pd-service-picker-list">
+                    {allServices.length > 0 ? (
+                      allServices.map((service) => (
+                        <div className="pd-service-picker-item" key={service.id}>
+                          <div className="pd-service-picker-info">
+                            <span className="pd-service-picker-name">{service.name}</span>
+                            <span className="pd-service-picker-price">₱{Number(service.price || 0).toLocaleString()}</span>
+                          </div>
+
+                          <button type="button" className="pd-service-picker-add" disabled={addingServiceId !== null} onClick={() => handleAddService(service)}>
+                            <i className="bi bi-plus-lg"></i>
+                            {addingServiceId === service.id ? "Adding..." : "Add"}
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="pd-service-picker-empty">No available services found.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      )}
+
       {showReceipt && (
-  <div
-    className="modal-overlay"
-    onClick={() =>
-      setShowReceipt(false)
-    }
-  >
-    <div className="payment-modal receipt-modal"
-      onClick={(e) =>
-        e.stopPropagation()
-      }
-    >
-      <div className="modal-header">
-        <h3>Receipt Preview</h3>
-      </div>
+        <div className="payment-modal-overlay" onClick={() => setShowReceipt(false)}>
+          <div className="payment-modal payment-receipt-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="payment-modal-header">
+              <h3>Receipt Preview</h3>
+            </div>
 
-      <div
-  className="modal-body"
-  style={{
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "auto",
-    maxHeight: "80vh",
-    padding: "20px"
-  }}
->
+            <div className="payment-receipt-body">
+              <img src={receiptUrl} alt="Receipt" className="payment-receipt-img" onClick={() => window.open(receiptUrl, "_blank")} />
+            </div>
 
-<img
-  src={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/receipts/${editForm.receipt_url}`}
-  alt="Receipt"
-  onClick={() =>
-    window.open(
-      `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/receipts/${editForm.receipt_url}`,
-      "_blank"
-    )
-  }
-  style={{
-    width: "auto",
-    maxWidth: "100%",
-    maxHeight: "75vh",
-    objectFit: "contain",
-    borderRadius: "10px",
-    cursor: "zoom-in"
-  }}
-/>
-      </div>
-
-      <div className="modal-footer">
-        <a
-  href={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/receipts/${editForm.receipt_url}`}
-  download
-  target="_blank"
-  rel="noopener noreferrer"
-  className="btn-save"
->
-  Download Receipt
-</a>
-        <button
-          className="btn-cancel-edit"
-          onClick={() =>
-            setShowReceipt(false)
-          }
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-    </div>
-)}
+            <div className="payment-modal-footer">
+              <a href={receiptUrl} download target="_blank" rel="noopener noreferrer" className="payment-btn-save">Download Receipt</a>
+              <button className="payment-btn-cancel-edit" onClick={() => setShowReceipt(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

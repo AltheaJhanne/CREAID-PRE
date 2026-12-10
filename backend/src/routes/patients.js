@@ -36,21 +36,22 @@ new Elysia({
   }
 
   /* GUEST PATIENTS */
-  const {
-    data: guests,
-    error: guestsError
-  } = await supabase
-    .from("appointments")
-    .select(`
-      guest_name,
-      guest_email,
-      guest_contact
-    `)
-    .not(
-      "guest_name",
-      "is",
-      null
-    );
+const {
+  data: guests,
+  error: guestsError
+} = await supabase
+  .from("appointments")
+  .select(`
+    guest_name,
+    guest_email,
+    guest_contact
+  `)
+  .is("patient_id", null)
+  .not(
+    "guest_name",
+    "is",
+    null
+  );
 
   if(guestsError)
   {
@@ -114,11 +115,15 @@ new Elysia({
 
           role: "guest",
 
-          is_guest: true,
+            is_guest: true,
 
-          is_archived: false,
+            is_online: false,
 
-          created_at: null
+            last_seen_at: null,
+
+            is_archived: false,
+
+            created_at: null
         };
       }
     );

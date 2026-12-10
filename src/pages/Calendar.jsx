@@ -15,6 +15,7 @@ from "../api/appointments";
 import { supabase } from "../lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { isHoliday, getHoliday } from "../lib/holidays";
+import { useNotifications } from "../Context/NotificationContext";
 
 function convert12To24(time)
 {
@@ -41,9 +42,11 @@ function convert12To24(time)
 function Calendar()
 {
   const navigate = useNavigate();
+  const { refreshNotifications } = useNotifications();
   const [view, setView] = useState("month");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [appointments, setAppointments] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [appointmentServices, setAppointmentServices] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
@@ -135,16 +138,21 @@ function Calendar()
     localStorage.removeItem("calendarAppointmentId");
   }, [appointments]);
 
-  const fetchAppointments = async () =>
+    const fetchAppointments = async () =>
   {
     try
     {
+      setIsLoading(true);
       const result = await getAppointmentsApi();
       setAppointments(result.appointments || []);
     }
     catch (err)
     {
       console.error(err);
+    }
+    finally
+    {
+      setIsLoading(false);
     }
   };
 
@@ -210,6 +218,14 @@ function Calendar()
     if (hours > 12) hours -= 12;
     if (hours === 0) hours = 12;
     return `${hours}:${String(mins).padStart(2, "0")} ${period}`;
+  };
+
+    const formatTime = (t) =>
+  {
+    const m = convertTimeToMinutes(t);
+    return Number.isFinite(m)
+      ? convertMinutesToTime(m)
+      : (t || "N/A");
   };
 
   const rescheduleDuration = appointmentServices.length > 0
@@ -436,85 +452,135 @@ function Calendar()
 })();
 
   const markAsDone = async () =>
+{
+  try
   {
-    try
-    {
-      await updateAppointmentStatusApi(selectedAppointment.id, "completed");
-      setAppointments(prev => prev.map(appt => appt.id === selectedAppointment.id ? { ...appt, status: "completed" } : appt));
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+    await updateAppointmentStatusApi(
+      selectedAppointment.id,
+      "completed"
+    );
 
-  const markAsNoShow = async () =>
-  {
-    if (!window.confirm("Are you sure you want to mark this appointment as No Show?")) return;
-    try
-    {
-      await updateAppointmentStatusApi(selectedAppointment.id, "no_show");
-      await fetchAppointments();
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+    setAppointments(prev => prev.map(appt =>
+      appt.id === selectedAppointment.id
+        ? { ...appt, status: "completed" }
+        : appt
+    ));
 
-  const markAsIncomplete = async () =>
-  {
-    try
-    {
-      await confirmDownpaymentApi(selectedAppointment.id);
-      setAppointments(prev => prev.map(appt => appt.id === selectedAppointment.id ? { ...appt, status: "scheduled" } : appt));
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+    setSelectedAppointment(null);
 
-  const cancelAppointment = async () =>
-  {
-    if (!window.confirm("Are you sure you want to cancel this appointment?")) return;
-    try
-    {
-      await updateAppointmentStatusApi(selectedAppointment.id, "cancelled");
-      await fetchAppointments();
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
 
-  const undoCancel = async () =>
-  {
-    try
-    {
-      await confirmDownpaymentApi(selectedAppointment.id);
-      await fetchAppointments();
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+const markAsNoShow = async () =>
+{
+  if (!window.confirm("Are you sure you want to mark this appointment as No Show?")) return;
 
-  const undoNoShow = async () =>
+  try
   {
-    try
-    {
-      await confirmDownpaymentApi(selectedAppointment.id);
-      setAppointments(prev => prev.map(appt => appt.id === selectedAppointment.id ? { ...appt, status: "scheduled" } : appt));
-      setSelectedAppointment(null);
-    }
-    catch (err) { console.error(err); }
-  };
+    await updateAppointmentStatusApi(
+      selectedAppointment.id,
+      "no_show"
+    );
 
-  const rejectBooking = async () =>
+    await fetchAppointments();
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
+
+const markAsIncomplete = async () =>
+{
+  try
   {
-    try
-    {
-      await rejectAppointmentApi(selectedAppointment.id, rejectReason);
-      await fetchAppointments();
-      setShowRejectModal(false);
-      setRejectReason("");
-      setSelectedAppointment(null);
-    }
-    catch (error) { console.error(error); }
-  };
+    await confirmDownpaymentApi(selectedAppointment.id);
+
+    setAppointments(prev => prev.map(appt =>
+      appt.id === selectedAppointment.id
+        ? { ...appt, status: "scheduled" }
+        : appt
+    ));
+
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
+
+const cancelAppointment = async () =>
+{
+  if (!window.confirm("Are you sure you want to cancel this appointment?")) return;
+
+  try
+  {
+    await updateAppointmentStatusApi(
+      selectedAppointment.id,
+      "cancelled"
+    );
+
+    await fetchAppointments();
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
+
+const undoCancel = async () =>
+{
+  try
+  {
+    await confirmDownpaymentApi(selectedAppointment.id);
+
+    await fetchAppointments();
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
+
+const undoNoShow = async () =>
+{
+  try
+  {
+    await confirmDownpaymentApi(selectedAppointment.id);
+
+    setAppointments(prev => prev.map(appt =>
+      appt.id === selectedAppointment.id
+        ? { ...appt, status: "scheduled" }
+        : appt
+    ));
+
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (err) { console.error(err); }
+};
+
+const rejectBooking = async () =>
+{
+  try
+  {
+    await rejectAppointmentApi(
+      selectedAppointment.id,
+      rejectReason
+    );
+
+    await fetchAppointments();
+    setShowRejectModal(false);
+    setRejectReason("");
+    setSelectedAppointment(null);
+
+    refreshNotifications();
+  }
+  catch (error) { console.error(error); }
+};
 
   const handleReschedule = async () => {
   if (!newDate || !newTime) {
@@ -559,6 +625,8 @@ function Calendar()
     setSelectedAppointment(null);
     setNewDate("");
     setNewTime("");
+
+    refreshNotifications();
 
     alert("Appointment rescheduled successfully!");
   } catch (error) {
@@ -618,6 +686,9 @@ function Calendar()
   const firstDayOfMonth = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
 
   const getDayStatuses = (dayAppointments) =>
   {
@@ -690,496 +761,378 @@ function Calendar()
           <div className="calendar-alert">Showing Pending Verification Appointments</div>
         )}
 
-        {view === "year" && (
-          <div className="year-grid">
-            {Array.from({ length: 12 }, (_, i) =>
-            {
-              const now = new Date();
-              const isCurrentMonth = year === now.getFullYear() && i === now.getMonth();
-              return (
-                <div key={i} className={`month-card ${isCurrentMonth ? "current" : ""}`} onClick={() => { setCurrentDate(new Date(year, i, 1)); setView("month"); }}>
-                  {new Date(year, i).toLocaleString("default", { month: "long" })}
-                </div>
-              );
-            })}
+        {isLoading ? (
+          <div className="calendar-loading">
+            <span className="calendar-loading-indicator" role="status">Loading appointments...</span>
           </div>
-        )}
-
-        {view === "month" && (
-          <div className="month-calendar">
-            <div className="weekday-row">
-              {weekDays.map(d => <div key={d} className="weekday-cell">{d}</div>)}
-            </div>
-            <div className="calendar-grid">
-              {Array.from({ length: firstDayOfMonth }).map((_, i) => <div key={`s-${i}`} className="calendar-cell empty" />)}
-              {Array.from({ length: daysInMonth }, (_, i) =>
-              {
-                const dateString = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
-                const dayAppointments = filteredAppointments.filter(appt => appt.appointment_date === dateString);
-                const dayStatuses = getDayStatuses(dayAppointments);
-                const cellDate = new Date(year, monthIndex, i + 1);
-                const isToday = cellDate.toDateString() === new Date().toDateString();
-                const holiday = getHoliday(cellDate);
-              const isHolidayDate = !!holiday;
-                return (
-                  <div key={i} className={`calendar-cell
-                  ${isToday ? "today" : ""}
-                  ${isHolidayDate ? "holiday" : ""}`} 
-                  onClick={() => navigate_to_day(cellDate)}>
-                    <div className="calendar-date">
-                      {i + 1}
-                    </div>
-
-                    {isHolidayDate && (
-                      <>
-                        <div className="holiday-badge">
-                          🎉 Holiday
-                        </div>
-
-                        <div className="holiday-name">
-                          {holiday.name}
-                        </div>
-                      </>
-                    )}
-                    {dayStatuses.length > 0 && (
-                      <div className="calendar-cell-dots">
-                        {dayStatuses.map(status => <span key={status} className={`calendar-cell-dot ${status}`} />)}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {Array.from({ length: (7 - ((firstDayOfMonth + daysInMonth) % 7)) % 7 }).map((_, i) => <div key={`e-${i}`} className="calendar-cell empty" />)}
-            </div>
-          </div>
-        )}
-
-        {view === "week" && (
-          <div className="week-calendar">
-            <div className="week-header">
-              <div className="time-col-header" />
-              {Array.from({ length: 7 }, (_, i) =>
-              {
-                const d = new Date(currentDate);
-                d.setDate(dayNumber - d.getDay() + i);
-                return (
-                  <div key={i} className={`week-day-header ${d.toDateString() === new Date().toDateString() ? "today" : ""}`}>
-                    <strong>{d.toLocaleString("default", { weekday: "long" })}</strong>
-                    <div className="week-date">{d.toLocaleString("default", { month: "short" })} {d.getDate()}</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="week-body">
-              <div className="time-column">
-                {Array.from({ length: 16 }, (_, i) => <div key={i} className="time-cell">{7 + i}:00</div>)}
-              </div>
-              <div className="week-grid-columns">
-                {Array.from({ length: 7 }).map((_, dayIndex) =>
+        ) : (
+          <>
+            {view === "year" && (
+              <div className="year-grid">
+                {Array.from({ length: 12 }, (_, i) =>
                 {
-                  const dayDate = new Date(currentDate);
-                  dayDate.setDate(currentDate.getDate() - currentDate.getDay() + dayIndex);
-                  const dateString = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, "0")}-${String(dayDate.getDate()).padStart(2, "0")}`;
-                  const dayAppointments = filteredAppointments.filter(appt => appt.appointment_date === dateString);
+                  const now = new Date();
+                  const isCurrentMonth = year === now.getFullYear() && i === now.getMonth();
                   return (
-                    <div key={dayIndex} className="week-day-column">
-                      {dayAppointments.map(appt =>
-                      {
-                        const startMinutes = convertTimeToMinutes(appt.appointment_time);
-                        const endMinutes = convertTimeToMinutes(appt.appointment_end_time);
-                        const clinicStart = 7 * 60;
-                        const slotHeight = 44;
-                        const top = ((startMinutes - clinicStart) / 60) * slotHeight;
-                        const height = Math.max(((endMinutes - startMinutes) / 60) * slotHeight, 40);
-                        return (
-                          <div key={appt.id} className={`week-appointment ${getStatusClass(appt.status)}`} style={{ top: `${top}px`, height: `${height}px` }} onClick={() => { setSelectedAppointment(appt); loadAppointmentServices(appt.id); }}>
-                            <strong>{appt.appointment_time}</strong>
-                            <div>{appt.patient?.full_name || appt.guest_name}</div>
-                            <div>{appt.service?.name}</div>
-                            <span className="week-appointment-badge">{appt.status?.replaceAll("_", " ")}</span>
-                          </div>
-                        );
-                      })}
+                    <div key={i} className={`month-card ${isCurrentMonth ? "current" : ""}`} onClick={() => { setCurrentDate(new Date(year, i, 1)); setView("month"); }}>
+                      {new Date(year, i).toLocaleString("default", { month: "long" })}
                     </div>
                   );
                 })}
               </div>
-            </div>
-          </div>
-        )}
+            )}
 
-        {view === "day" && (
-          <div className="day-grid">
-            {filteredAppointments
-              .filter(appt =>
-              {
-                const selectedDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
-                return appt.appointment_date === selectedDate;
-              })
-              .map(appt => (
-                <div key={appt.id} className={`hour-row ${getStatusClass(appt.status)}`} onClick={() => { setSelectedAppointment(appt); loadAppointmentServices(appt.id); }}>
-                  <div className="hour-row-main">
-                    <span className="hour-row-time">{appt.appointment_time}</span>
-                    <span className="hour-row-patient">{appt.patient?.full_name || appt.guest_name}</span>
-                    <span className="hour-row-service">{appt.service?.name || "Service"}</span>
-                  </div>
-                  <span className={`hour-row-badge ${getStatusClass(appt.status)}`}>
-                    {appt.status?.replaceAll("_", " ")}
-                  </span>
+            {view === "month" && (
+              <div className="month-calendar">
+                <div className="weekday-row">
+                  {weekDays.map(d => <div key={d} className="weekday-cell">{d}</div>)}
                 </div>
-              ))}
-          </div>
+                <div className="calendar-grid">
+                  {Array.from({ length: firstDayOfMonth }).map((_, i) => <div key={`s-${i}`} className="calendar-cell empty" />)}
+                  {Array.from({ length: daysInMonth }, (_, i) =>
+                  {
+                    const dateString = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
+                    const dayAppointments = filteredAppointments.filter(appt => appt.appointment_date === dateString);
+                    const dayStatuses = getDayStatuses(dayAppointments);
+                    const cellDate = new Date(year, monthIndex, i + 1);
+                    const isToday = cellDate.toDateString() === new Date().toDateString();
+                    const isPast = cellDate < todayStart;
+                    const holiday = getHoliday(cellDate);
+                    const isHolidayDate = !!holiday;
+                    return (
+                      <div key={i} className={`calendar-cell ${isToday ? "today" : ""} ${isPast ? "past" : ""} ${isHolidayDate ? "holiday" : ""}`} onClick={() => navigate_to_day(cellDate)}>
+                        <div className="calendar-date">{i + 1}</div>
+                        {isHolidayDate && (
+                          <>
+                            <div className="holiday-badge">🎉 Holiday</div>
+                            <div className="holiday-name">{holiday.name}</div>
+                          </>
+                        )}
+                        {dayStatuses.length > 0 && (
+                          <div className="calendar-cell-dots">
+                            {dayStatuses.map(status => <span key={status} className={`calendar-cell-dot ${status}`} />)}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {Array.from({ length: (7 - ((firstDayOfMonth + daysInMonth) % 7)) % 7 }).map((_, i) => <div key={`e-${i}`} className="calendar-cell empty" />)}
+                </div>
+              </div>
+            )}
+
+            {view === "week" && (
+              <div className="week-calendar">
+                <div className="week-header">
+                  <div className="time-col-header" />
+                  {Array.from({ length: 7 }, (_, i) =>
+                  {
+                    const d = new Date(currentDate);
+                    d.setDate(dayNumber - d.getDay() + i);
+                    return (
+                      <div key={i} className={`week-day-header ${d.toDateString() === new Date().toDateString() ? "today" : ""}`}>
+                        <strong>{d.toLocaleString("default", { weekday: "long" })}</strong>
+                        <div className="week-date">{d.toLocaleString("default", { month: "short" })} {d.getDate()}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="week-body">
+                  <div className="time-column">
+                    {Array.from({ length: 16 }, (_, i) => <div key={i} className="time-cell">{7 + i}:00</div>)}
+                  </div>
+                  <div className="week-grid-columns">
+                    {Array.from({ length: 7 }).map((_, dayIndex) =>
+                    {
+                      const dayDate = new Date(currentDate);
+                      dayDate.setDate(currentDate.getDate() - currentDate.getDay() + dayIndex);
+                      const dateString = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, "0")}-${String(dayDate.getDate()).padStart(2, "0")}`;
+                      const dayAppointments = filteredAppointments.filter(appt => appt.appointment_date === dateString);
+                      const isPastDay = dayDate < todayStart;
+                      return (
+                        <div key={dayIndex} className={`week-day-column ${isPastDay ? "past" : ""}`}>
+                          {dayAppointments.map(appt =>
+                          {
+                            const startMinutes = convertTimeToMinutes(appt.appointment_time);
+                            const endMinutes = convertTimeToMinutes(appt.appointment_end_time);
+                            if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes)) return null;
+                            const clinicStart = 7 * 60;
+                            const slotHeight = 44;
+                            const top = ((startMinutes - clinicStart) / 60) * slotHeight;
+                            const height = Math.max(((endMinutes - startMinutes) / 60) * slotHeight, 40);
+                            return (
+                              <div key={appt.id} className={`week-appointment ${getStatusClass(appt.status)}`} style={{ top: `${top}px`, height: `${height}px` }} onClick={() => { setSelectedAppointment(appt); loadAppointmentServices(appt.id); }}>
+                                <strong>{formatTime(appt.appointment_time)}</strong>
+                                <div>{appt.patient?.full_name || appt.guest_name}</div>
+                                <div>{appt.service?.name}</div>
+                                <span className="week-appointment-badge">{appt.status?.replaceAll("_", " ")}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {view === "day" && (
+              <div className="day-grid">
+                {filteredAppointments
+                  .filter(appt =>
+                  {
+                    const selectedDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
+                    return appt.appointment_date === selectedDate;
+                  })
+                  .map(appt => (
+                    <div key={appt.id} className={`hour-row ${getStatusClass(appt.status)}`} onClick={() => { setSelectedAppointment(appt); loadAppointmentServices(appt.id); }}>
+                      <div className="hour-row-main">
+                        <span className="hour-row-time">{formatTime(appt.appointment_time)}</span>
+                        <span className="hour-row-patient">{appt.patient?.full_name || appt.guest_name}</span>
+                        <span className="hour-row-service">{appt.service?.name || "Service"}</span>
+                      </div>
+                      <span className={`hour-row-badge ${getStatusClass(appt.status)}`}>
+                        {appt.status?.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </>
         )}
 
-        
-{selectedAppointment && (
-  <div className="appointment-modal-overlay">
-    <div className="appointment-modal dc-appointment-modal">
+        {selectedAppointment && (
+          <div className="appointment-modal-overlay">
+            <div className="appointment-modal dc-appointment-modal">
 
-      {/* HEADER */}
-      <div className="appt-modal-header">
-        <h2>Appointment Details</h2>
-        <button
-          type="button"
-          className="appt-modal-close-x"
-          onClick={() => setSelectedAppointment(null)}
-          aria-label="Close"
-        >
-          <i className="bi bi-x-lg" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      {/* SCROLLABLE CONTENT */}
-      <div className="dc-appt-body">
-        <div className="dc-appt-grid">
-
-          {/* PATIENT INFORMATION */}
-          <section className="dc-appt-card">
-            <div className="dc-appt-card-heading dc-appt-pink">
-              <i className="bi bi-person-circle"></i>
-              <h3>Patient Information</h3>
-            </div>
-
-            <div className="dc-appt-card-content">
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Name</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.patient?.full_name ||
-                    selectedAppointment.guest_name}
-                </span>
+              <div className="appt-modal-header">
+                <h2>Appointment Details</h2>
+                <button type="button" className="appt-modal-close-x" onClick={() => setSelectedAppointment(null)} aria-label="Close">
+                  <i className="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
               </div>
 
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Email</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.patient?.email ||
-                    selectedAppointment.guest_email || "N/A"}
-                </span>
+              <div className="dc-appt-body">
+                <div className="dc-appt-card">
+                  <div className="dc-appt-sections">
+
+                    <section className="dc-appt-section">
+                      <div className="dc-appt-heading">
+                        <i className="bi bi-person-circle"></i>
+                        <h3>Patient Information</h3>
+                      </div>
+                      <div className="dc-appt-content">
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Name</span>
+                          <span className="appt-detail-value">{selectedAppointment.patient?.full_name || selectedAppointment.guest_name}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Email</span>
+                          <span className="appt-detail-value">{selectedAppointment.patient?.email || selectedAppointment.guest_email || "N/A"}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Contact Number</span>
+                          <span className="appt-detail-value">{selectedAppointment.patient?.contact_number || selectedAppointment.guest_contact || "N/A"}</span>
+                        </div>
+                        {!selectedAppointment.patient_id && <span className="appt-guest-badge">Guest Booking</span>}
+                      </div>
+                    </section>
+
+                    <section className="dc-appt-section">
+                      <div className="dc-appt-heading">
+                        <i className="bi bi-calendar-event"></i>
+                        <h3>Schedule</h3>
+                      </div>
+                      <div className="dc-appt-content dc-appt-fields-grid">
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Dentist</span>
+                          <span className="appt-detail-value">{selectedAppointment.dentist?.full_name || "N/A"}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Date</span>
+                          <span className="appt-detail-value">{selectedAppointment.appointment_date}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Time</span>
+                          <span className="appt-detail-value">{formatTime(selectedAppointment.appointment_time)}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Reason for Visit</span>
+                          <span className="appt-detail-value">{selectedAppointment.reason_for_visit || "Not provided"}</span>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="dc-appt-section">
+                      <div className="dc-appt-heading">
+                        <i className="bi bi-credit-card"></i>
+                        <h3>Payment Information</h3>
+                      </div>
+                      <div className="dc-appt-content">
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Payment Status</span>
+                          <span className="appt-detail-value dc-appt-capitalize">{selectedAppointment.payment_status?.replaceAll("_", " ") || "N/A"}</span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Payment Method</span>
+                          <span className="appt-detail-value">{selectedAppointment.payment_method || "N/A"}</span>
+                        </div>
+                        <div className="dc-appt-payment-links">
+                          {selectedAppointment.receipt_url && (
+                            <a href={supabase.storage.from("receipts").getPublicUrl(selectedAppointment.receipt_url).data.publicUrl} target="_blank" rel="noopener noreferrer" className="dc-appt-link">
+                              <i className="bi bi-receipt"></i>
+                              View Downpayment Receipt
+                            </a>
+                          )}
+                          <a href="#" className="dc-appt-link" onClick={(e) => { e.preventDefault(); localStorage.setItem("highlightPaymentId", selectedAppointment.id); navigate("/payments"); }}>
+                            <i className="bi bi-credit-card-2-front"></i>
+                            View Payment Details
+                          </a>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="dc-appt-section">
+                      <div className="dc-appt-heading">
+                        <i className="bi bi-clipboard-check"></i>
+                        <h3>Status &amp; Notes</h3>
+                      </div>
+                      <div className="dc-appt-content">
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Appointment Status</span>
+                          <span className={`appt-status-pill ${isRejected ? "rejected" : getStatusClass(selectedAppointment.status)}`}>
+                            {isRejected ? "Rejected" : selectedAppointment.status?.replaceAll("_", " ")}
+                          </span>
+                        </div>
+                        <div className="appt-detail-item">
+                          <span className="appt-detail-label">Notes</span>
+                          <p className="dc-appt-notes">{selectedAppointment.notes || "No notes provided"}</p>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="dc-appt-section dc-appt-services">
+                      <div className="dc-appt-heading">
+                        <i className="bi bi-clipboard2-pulse"></i>
+                        <h3>Services Availed</h3>
+                      </div>
+                      <div className="dc-appt-content">
+                        {activeServices.length > 0 ? (
+                          activeServices.map((service) => (
+                            <div key={service.id} className="dc-appt-service-row">
+                              <span>{service.service_name}</span>
+                              <strong>₱{Number(service.price).toLocaleString()}</strong>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="dc-appt-empty">No services found</p>
+                        )}
+                      </div>
+                    </section>
+
+                  </div>
+                </div>
               </div>
 
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Contact Number</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.patient?.contact_number ||
-                    selectedAppointment.guest_contact || "N/A"}
-                </span>
-              </div>
+              <div className="appointment-modal-actions dc-appt-actions">
 
-              {!selectedAppointment.patient_id && (
-                <span className="appt-guest-badge">
-                  Guest Booking
-                </span>
-              )}
-            </div>
-          </section>
+                {selectedAppointment.status === "pending_verification" && (
+                  <>
+                    <button
+  className="btn-confirm-payment"
+  onClick={async () => {
+    try {
+      await confirmDownpaymentApi(selectedAppointment.id);
 
-          {/* SCHEDULE */}
-          <section className="dc-appt-card">
-            <div className="dc-appt-card-heading dc-appt-purple">
-              <i className="bi bi-calendar-event"></i>
-              <h3>Schedule</h3>
-            </div>
+      await fetchAppointments();
 
-            <div className="dc-appt-card-content dc-appt-fields-grid">
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Dentist</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.dentist?.full_name || "N/A"}
-                </span>
-              </div>
+      setSelectedAppointment(null);
 
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Date</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.appointment_date}
-                </span>
-              </div>
-
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Time</span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.appointment_time}
-                </span>
-              </div>
-
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">
-                  Reason for Visit
-                </span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.reason_for_visit ||
-                    "Not provided"}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* PAYMENT INFORMATION */}
-          <section className="dc-appt-card">
-            <div className="dc-appt-card-heading dc-appt-pink">
-              <i className="bi bi-credit-card"></i>
-              <h3>Payment Information</h3>
-            </div>
-
-            <div className="dc-appt-card-content">
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">
-                  Payment Status
-                </span>
-                <span className="appt-detail-value dc-appt-capitalize">
-                  {selectedAppointment.payment_status?.replaceAll(
-                    "_", " "
-                  ) || "N/A"}
-                </span>
-              </div>
-
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">
-                  Payment Method
-                </span>
-                <span className="appt-detail-value">
-                  {selectedAppointment.payment_method || "N/A"}
-                </span>
-              </div>
-
-              <div className="dc-appt-payment-links">
-                {selectedAppointment.receipt_url && (
-                  <a
-                    href={
-                      supabase.storage
-                        .from("receipts")
-                        .getPublicUrl(
-                          selectedAppointment.receipt_url
-                        ).data.publicUrl
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="dc-appt-link"
-                  >
-                    <i className="bi bi-receipt"></i>
-                    View Downpayment Receipt
-                  </a>
+      refreshNotifications();
+    } catch (err) {
+      console.error(err);
+    }
+  }}
+>
+  <i className="bi bi-check-circle"></i>
+  Confirm Payment
+</button>
+                    <button className="btn-reject-booking" onClick={() => setShowRejectModal(true)}>
+                      <i className="bi bi-x-circle"></i>
+                      Reject Booking
+                    </button>
+                  </>
                 )}
 
-                <a
-                  href="#"
-                  className="dc-appt-link"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    localStorage.setItem(
-                      "highlightPaymentId",
-                      selectedAppointment.id
-                    );
-                    navigate("/payments");
-                  }}
-                >
-                  <i className="bi bi-credit-card-2-front"></i>
-                  View Payment Details
-                </a>
-              </div>
-            </div>
-          </section>
+                {selectedAppointment.status === "scheduled" && (
+                  <>
+                    <button className="btn-done" onClick={markAsDone}>
+                      <i className="bi bi-check-circle"></i>
+                      Mark as Done
+                    </button>
+                    <button className="btn-no-show" onClick={markAsNoShow}>
+                      <i className="bi bi-person-x"></i>
+                      No Show
+                    </button>
+                    <button className="btn-cancel-b" onClick={cancelAppointment}>
+                      <i className="bi bi-x-circle"></i>
+                      Cancel
+                    </button>
+                    <button className="btn-reschedule" onClick={async () => { const response = await getAppointmentServicesApi(selectedAppointment.id); setAppointmentServices(response.services || []); setNewDate(selectedAppointment.appointment_date); setNewTime(""); setShowReschedule(true); }}>
+                      <i className="bi bi-calendar-event"></i>
+                      Reschedule
+                    </button>
+                  </>
+                )}
 
-          {/* STATUS AND NOTES */}
-          <section className="dc-appt-card">
-            <div className="dc-appt-card-heading dc-appt-purple">
-              <i className="bi bi-clipboard-check"></i>
-              <h3>Status &amp; Notes</h3>
-            </div>
+                {selectedAppointment.status === "cancelled" && !selectedAppointment.rejection_reason && (
+                  <button className="btn-incomplete" onClick={undoCancel}>
+                    <i className="bi bi-arrow-counterclockwise"></i>
+                    Undo Cancel
+                  </button>
+                )}
 
-            <div className="dc-appt-card-content">
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">
-                  Appointment Status
-                </span>
-                <span
-                  className={`appt-status-pill ${
-                    isRejected
-                      ? "rejected"
-                      : getStatusClass(selectedAppointment.status)
-                  }`}
-                >
-                  {isRejected
-                    ? "Rejected"
-                    : selectedAppointment.status?.replaceAll("_", " ")}
-                </span>
-              </div>
+                {isRejected && (
+  <button
+    className="btn-incomplete"
+    onClick={async () => {
+      try {
+        await confirmDownpaymentApi(selectedAppointment.id);
 
-              <div className="appt-detail-item">
-                <span className="appt-detail-label">Notes</span>
-                <p className="dc-appt-notes">
-                  {selectedAppointment.notes || "No notes provided"}
-                </p>
-              </div>
-            </div>
-          </section>
-        </div>
+        await fetchAppointments();
 
-        {/* SERVICES AVAILED */}
-        <section className="dc-appt-card dc-appt-services">
-          <div className="dc-appt-card-heading dc-appt-pink">
-            <i className="bi bi-clipboard2-pulse"></i>
-            <h3>Services Availed</h3>
-          </div>
+        setSelectedAppointment(null);
 
-          <div className="dc-appt-services-content">
-            {activeServices.length > 0 ? (
-              activeServices.map((service) => (
-                <div
-                  key={service.id}
-                  className="dc-appt-service-row"
-                >
-                  <span>{service.service_name}</span>
-                  <strong>
-                    ₱{Number(service.price).toLocaleString()}
-                  </strong>
-                </div>
-              ))
-            ) : (
-              <p className="dc-appt-empty">
-                No services found
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* FOOTER - EXISTING CONDITIONS AND HANDLERS */}
-      <div className="appointment-modal-actions dc-appt-actions">
-
-        {selectedAppointment.status === "pending_verification" && (
-          <>
-            <button
-              className="btn-confirm-payment"
-              onClick={async () => {
-                try {
-                  await confirmDownpaymentApi(selectedAppointment.id);
-                  fetchAppointments();
-                  setSelectedAppointment(null);
-                } catch (err) {
-                  console.error(err);
-                }
-              }}
-            >
-              <i className="bi bi-check-circle"></i>
-              Confirm Payment
-            </button>
-
-            <button
-              className="btn-reject-booking"
-              onClick={() => setShowRejectModal(true)}
-            >
-              <i className="bi bi-x-circle"></i>
-              Reject Booking
-            </button>
-          </>
-        )}
-
-        {selectedAppointment.status === "scheduled" && (
-          <>
-            <button className="btn-done" onClick={markAsDone}>
-              <i className="bi bi-check-circle"></i>
-              Mark as Done
-            </button>
-
-            <button className="btn-no-show" onClick={markAsNoShow}>
-              <i className="bi bi-person-x"></i>
-              No Show
-            </button>
-
-            <button
-              className="btn-cancel-b"
-              onClick={cancelAppointment}
-            >
-              <i className="bi bi-x-circle"></i>
-              Cancel
-            </button>
-
-            <button
-              className="btn-reschedule"
-              onClick={async () => {
-                const response = await getAppointmentServicesApi(
-                  selectedAppointment.id
-                );
-                setAppointmentServices(response.services || []);
-                setNewDate(selectedAppointment.appointment_date);
-                setNewTime("");
-                setShowReschedule(true);
-              }}
-            >
-              <i className="bi bi-calendar-event"></i>
-              Reschedule
-            </button>
-          </>
-        )}
-
-        {selectedAppointment.status === "cancelled" &&
-          !selectedAppointment.rejection_reason && (
-            <button className="btn-incomplete" onClick={undoCancel}>
-              <i className="bi bi-arrow-counterclockwise"></i>
-              Undo Cancel
-            </button>
-          )}
-
-        {isRejected && (
-          <button
-            className="btn-incomplete"
-            onClick={async () => {
-              try {
-                await confirmDownpaymentApi(selectedAppointment.id);
-                await fetchAppointments();
-                setSelectedAppointment(null);
-              } catch (error) {
-                console.error(error);
-              }
-            }}
-          >
-            <i className="bi bi-arrow-counterclockwise"></i>
-            Undo Rejection
-          </button>
-        )}
-
-        {selectedAppointment.status === "completed" && (
-          <button
-            className="btn-incomplete"
-            onClick={markAsIncomplete}
-          >
-            <i className="bi bi-arrow-counterclockwise"></i>
-            Mark as Incomplete
-          </button>
-        )}
-
-        {selectedAppointment.status === "no_show" && (
-          <button className="btn-incomplete" onClick={undoNoShow}>
-            <i className="bi bi-arrow-counterclockwise"></i>
-            Undo No Show
-          </button>
-        )}
-      </div>
-
-    </div>
-  </div>
+        refreshNotifications();
+      } catch (error) {
+        console.error(error);
+      }
+    }}
+  >
+    <i className="bi bi-arrow-counterclockwise"></i>
+    Undo Rejection
+  </button>
 )}
+
+                {selectedAppointment.status === "completed" && (
+                  <button className="btn-incomplete" onClick={markAsIncomplete}>
+                    <i className="bi bi-arrow-counterclockwise"></i>
+                    Mark as Incomplete
+                  </button>
+                )}
+
+                {selectedAppointment.status === "no_show" && (
+                  <button className="btn-incomplete" onClick={undoNoShow}>
+                    <i className="bi bi-arrow-counterclockwise"></i>
+                    Undo No Show
+                  </button>
+                )}
+              </div>
+
+            </div>
+          </div>
+        )}
 
         {showRejectModal && (
           <div className="appointment-modal-overlay">
@@ -1209,121 +1162,77 @@ function Calendar()
           </div>
         )}
 
-        
-{showReschedule && (
-  <div className="appointment-modal-overlay">
-    <div className="reschedule-modal dc-reschedule-modal">
+        {showReschedule && (
+          <div className="appointment-modal-overlay">
+            <div className="reschedule-modal dc-reschedule-modal">
 
-      <div className="dc-reschedule-header">
-        <div className="dc-reschedule-heading">
-          <span className="dc-reschedule-icon">
-            <i className="bi bi-calendar2-week"></i>
-          </span>
+              <div className="dc-reschedule-header">
+                <div className="dc-reschedule-heading">
+                  <span className="dc-reschedule-icon">
+                    <i className="bi bi-calendar2-week"></i>
+                  </span>
+                  <div>
+                    <h2>Reschedule Appointment</h2>
+                    <p>Choose a new date and available time slot.</p>
+                  </div>
+                </div>
+                <button type="button" className="dc-reschedule-close" onClick={() => setShowReschedule(false)} aria-label="Close">
+                  <i className="bi bi-x-lg"></i>
+                </button>
+              </div>
 
-          <div>
-            <h2>Reschedule Appointment</h2>
-            <p>Choose a new date and available time slot.</p>
-          </div>
-        </div>
+              <div className="dc-reschedule-body">
+                <div className="dc-reschedule-current">
+                  <span className="dc-reschedule-section-label">
+                    <i className="bi bi-clock-history"></i>
+                    Current Appointment
+                  </span>
+                  <div className="dc-reschedule-current-grid">
+                    <div>
+                      <small>Date</small>
+                      <strong>{selectedAppointment?.appointment_date}</strong>
+                    </div>
+                    <div>
+                      <small>Time</small>
+                      <strong>{formatTime(selectedAppointment?.appointment_time)}</strong>
+                    </div>
+                  </div>
+                </div>
 
-        <button
-          type="button"
-          className="dc-reschedule-close"
-          onClick={() => setShowReschedule(false)}
-          aria-label="Close"
-        >
-          <i className="bi bi-x-lg"></i>
-        </button>
-      </div>
+                <div className="dc-reschedule-field">
+                  <label htmlFor="dc-new-date">
+                    <i className="bi bi-calendar-event"></i>
+                    New Appointment Date
+                  </label>
+                  <input id="dc-new-date" type="date" value={newDate} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => { setNewDate(e.target.value); setNewTime(""); }} />
+                </div>
 
-      <div className="dc-reschedule-body">
-        <div className="dc-reschedule-current">
-          <span className="dc-reschedule-section-label">
-            <i className="bi bi-clock-history"></i>
-            Current Appointment
-          </span>
+                <div className="dc-reschedule-field">
+                  <label htmlFor="dc-new-time">
+                    <i className="bi bi-clock"></i>
+                    Available Time Slots
+                  </label>
+                  <select id="dc-new-time" value={newTime} onChange={(e) => setNewTime(e.target.value)} disabled={!newDate || availableSlots.length === 0}>
+                    <option value="">Select an available time</option>
+                    {availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                  </select>
+                  {scheduleLoading && <p className="dc-reschedule-empty" role="status">Loading dentist schedule...</p>}
+                  {newDate && !scheduleLoading && !dentistSchedule && <p className="dc-reschedule-empty">Unable to load dentist schedule.</p>}
+                  {newDate && !scheduleLoading && dentistSchedule && availableSlots.length === 0 && <p className="dc-reschedule-empty">No available time slots for this date.</p>}
+                </div>
+              </div>
 
-          <div className="dc-reschedule-current-grid">
-            <div>
-              <small>Date</small>
-              <strong>{selectedAppointment?.appointment_date}</strong>
+              <div className="dc-reschedule-footer">
+                <button type="button" className="dc-reschedule-cancel" onClick={() => setShowReschedule(false)}>Cancel</button>
+                <button type="button" className="dc-reschedule-save" onClick={handleReschedule} disabled={!newDate || !newTime || !availableSlots.includes(newTime)}>
+                  <i className="bi bi-check2-circle"></i>
+                  Save Changes
+                </button>
+              </div>
+
             </div>
-            <div>
-              <small>Time</small>
-              <strong>{selectedAppointment?.appointment_time}</strong>
-            </div>
           </div>
-        </div>
-
-        <div className="dc-reschedule-field">
-          <label htmlFor="dc-new-date">
-            <i className="bi bi-calendar-event"></i>
-            New Appointment Date
-          </label>
-
-          <input
-            id="dc-new-date"
-            type="date"
-            value={newDate}
-            min={new Date().toLocaleDateString("en-CA")}
-            onChange={(e) => {
-              setNewDate(e.target.value);
-              setNewTime("");
-            }}
-          />
-        </div>
-
-        <div className="dc-reschedule-field">
-          <label htmlFor="dc-new-time">
-            <i className="bi bi-clock"></i>
-            Available Time Slots
-          </label>
-
-          <select
-            id="dc-new-time"
-            value={newTime}
-            onChange={(e) => setNewTime(e.target.value)}
-            disabled={!newDate || availableSlots.length === 0}
-          >
-            <option value="">Select an available time</option>
-            {availableSlots.map((slot) => (
-              <option key={slot} value={slot}>
-                {slot}
-              </option>
-            ))}
-          </select>
-
-          {newDate && availableSlots.length === 0 && (
-            <p className="dc-reschedule-empty">
-              No available time slots for this date.
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="dc-reschedule-footer">
-        <button
-          type="button"
-          className="dc-reschedule-cancel"
-          onClick={() => setShowReschedule(false)}
-        >
-          Cancel
-        </button>
-
-        <button
-          type="button"
-          className="dc-reschedule-save"
-          onClick={handleReschedule}
-          disabled={!newDate || !newTime || !availableSlots.includes(newTime)}
-        >
-          <i className="bi bi-check2-circle"></i>
-          Save Changes
-        </button>
-      </div>
-
-    </div>
-  </div>
-)}
+        )}
 
       </div>
     </div>

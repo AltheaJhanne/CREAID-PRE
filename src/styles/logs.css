@@ -1,0 +1,454 @@
+.logs-content 
+{
+  padding: 24px;
+  background: #f5f3fc;
+  min-height: 100vh;
+  box-sizing: border-box;
+  font-family: 'DM Sans', sans-serif;
+}
+.logs-page-header 
+{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.logs-page-header h2 
+{
+  font-size: 26px;
+  font-weight: 700;
+  color: #150e43;
+  font-family: 'Playfair Display', serif;
+  margin: 0;
+}
+.logs-total-badge 
+{
+  font-size: 12px;
+  color: #6b638f;
+  background: #fff;
+  border: 1px solid #ede9f8;
+  border-radius: 20px;
+  padding: 4px 12px;
+}
+.logs-page-container 
+{
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 24px rgba(21, 14, 67, 0.08);
+  border: 1px solid #ede9f8;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.logs-table 
+{
+  border: 1px solid #ede9f8;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.logs-content .logs-table-header,
+.logs-content .logs-table-row 
+{
+  display: grid;
+  grid-template-columns:
+    40px
+    minmax(0, 1.4fr)
+    minmax(0, 0.8fr)
+    minmax(0, 1.3fr)
+    minmax(0, 2fr)
+    minmax(0, 1.5fr);
+
+  align-items: center;
+  padding: 14px 16px;
+  gap: 12px;
+  min-width: 850px;
+  box-sizing: border-box;
+}
+
+.logs-content .logs-table-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.logs-table-header 
+{
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #b0aac8;
+  background: #faf9fe;
+  border-bottom: 1.5px solid #ede9f8;
+}
+.logs-table-row 
+{
+  border-top: 1px solid #f0edf9;
+  font-size: 13.5px;
+  color: #150e43;
+  transition: background 0.12s;
+}
+.logs-table-row:hover 
+{
+  background: #faf9fe;
+}
+.logs-empty 
+{
+  padding: 48px 20px;
+  text-align: center;
+  color: #b0aac8;
+  font-size: 14px;
+}
+.logs-link 
+{
+  color: #FA1377;
+  font-weight: 500;
+  cursor: pointer;
+}
+.logs-link:hover 
+{
+  text-decoration: underline;
+}
+.logs-text-muted 
+{
+  color: #9b95b8;
+}
+.log-ip 
+{
+  font-size: 12px;
+  color: #9b95b8;
+  font-family: monospace;
+}
+.log-number 
+{
+  font-size: 12px;
+  color: #b0aac8;
+  font-family: monospace;
+}
+.log-badge 
+{
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.log-badge-login    { background: #E1F5EE; color: #0F6E56; }
+.log-badge-logout   { background: #f0edf9; color: #150e43; }
+.log-badge-create   { background: #E6F1FB; color: #185FA5; }
+.log-badge-update   { background: #FAEEDA; color: #854F0B; }
+.log-badge-delete   { background: #FBEAF0; color: #993556; }
+.log-badge-archive  { background: #EEEDFE; color: #3C3489; }
+.log-badge-restore  { background: #E1F5EE; color: #0F6E56; }
+.log-badge-default  { background: #f0edf9; color: #150e43; }
+
+.log-role-badge 
+{
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.log-role-patient { background: #E6F1FB; color: #185FA5; }
+.log-role-staff   { background: #E1F5EE; color: #0F6E56; }
+.log-role-dentist { background: #EEEDFE; color: #3C3489; }
+.log-role-admin   { background: #FBEAF0; color: #993556; }
+.log-role-default { background: #f0edf9; color: #150e43; }
+
+.logs-footer 
+{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.logs-page-info 
+{
+  font-size: 12px;
+  color: #9b95b8;
+}
+.logs-pagination 
+{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.logs-pagination-btn 
+{
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 1.5px solid #ede9f8;
+  border-radius: 7px;
+  background: transparent;
+  color: #150e43;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, border-color 0.12s;
+}
+.logs-pagination-btn:hover:not(.logs-pagination-active):not(.logs-pagination-disabled) 
+{
+  background: #f0edf9;
+  border-color: #d4caed;
+}
+.logs-pagination-active 
+{
+  background: linear-gradient(135deg, #FA1377, #d40b62);
+  color: #fff;
+  border-color: transparent;
+}
+.logs-pagination-disabled 
+{
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 1.5px solid #ede9f8;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c8c3db;
+  cursor: default;
+}
+/* USER LOGS - FILTERS */
+
+.logs-content {
+  min-height: 0;
+  width: 100%;
+}
+
+.logs-page-header {
+  flex-wrap: wrap;
+}
+
+.logs-filter-container {
+  background: #faf9fe;
+  border: 1px solid #ede9f8;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.logs-filter-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.logs-filter-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 140px;
+  gap: 6px;
+}
+
+.logs-filter-user {
+  flex: 1.5;
+}
+
+.logs-filter-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b638f;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.logs-filter-group input,
+.logs-filter-group select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid #ede9f8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #150e43;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.logs-filter-group input:focus,
+.logs-filter-group select:focus {
+  border-color: #FA1377;
+}
+
+.logs-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logs-btn-search,
+.logs-btn-reset {
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.logs-btn-search {
+  background: linear-gradient(
+    135deg,
+    #FA1377,
+    #d40b62
+  );
+  border: none;
+  color: #ffffff;
+}
+
+.logs-btn-search:hover:not(:disabled) {
+  background: #d40b62;
+}
+
+.logs-btn-reset {
+  background: #ffffff;
+  border: 1.5px solid #ede9f8;
+  color: #6b638f;
+}
+
+.logs-btn-reset:hover:not(:disabled) {
+  background: #f0edf9;
+}
+
+.logs-content button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* TABLE REFINEMENTS */
+
+.logs-content .logs-table {
+  overflow-x: auto;
+}
+
+.logs-content .logs-description {
+  color: #6b638f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.logs-content .logs-link {
+  cursor: default;
+}
+
+.logs-content .logs-link:hover {
+  text-decoration: none;
+}
+
+.logs-content .log-badge,
+.logs-content .log-role-badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+/* ADDITIONAL ACTION BADGES */
+
+.logs-content .log-badge-create-user,
+.logs-content .log-badge-create-appointment {
+  background: #E6F1FB;
+  color: #185FA5;
+}
+
+.logs-content .log-badge-update-user {
+  background: #FAEEDA;
+  color: #854F0B;
+}
+
+.logs-content .log-badge-archive-user {
+  background: #EEEDFE;
+  color: #3C3489;
+}
+
+.logs-content .log-badge-restore-user {
+  background: #E1F5EE;
+  color: #0F6E56;
+}
+
+/* LOADING AND ERROR STATES */
+
+.logs-content .logs-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.logs-content .logs-loading::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ede9f8;
+  border-top-color: #FA1377;
+  border-radius: 50%;
+  animation: logs-spin 0.8s linear infinite;
+}
+
+@keyframes logs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.logs-content .logs-error {
+  color: #b91c1c;
+  background: #fff5f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logs-content .logs-loading::before {
+    animation: none;
+  }
+}
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 768px) {
+  .logs-content {
+    padding: 16px;
+  }
+
+  .logs-page-container {
+    padding: 14px;
+  }
+
+  .logs-filter-group {
+    flex: 1 1 100%;
+  }
+
+  .logs-filter-actions {
+    width: 100%;
+  }
+
+  .logs-btn-search,
+  .logs-btn-reset {
+    flex: 1;
+  }
+
+  .logs-footer {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logs-page-header h2 {
+    font-size: 22px;
+  }
+}

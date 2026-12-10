@@ -13,9 +13,42 @@ from "../api/users";
 
 const PAGE_SIZE = 5;
 
+const PATIENT_PRESENCE_TIMEOUT = 90 * 1000;
+
 function isUserActive(user)
 {
-  return user.is_online === true;
+  if (user.is_archived || user.is_guest)
+  {
+    return false;
+  }
+
+  if (user.is_online !== true)
+  {
+    return false;
+  }
+
+  const role = String(user.role || "")
+    .trim()
+    .toLowerCase();
+
+  // Preserve existing presence logic for non-patient users
+  if (role !== "patient")
+  {
+    return true;
+  }
+
+  // Registered patients must have a recent presence update
+  if (!user.last_seen_at)
+  {
+    return false;
+  }
+
+  const lastSeen = new Date(user.last_seen_at).getTime();
+  const elapsed = Date.now() - lastSeen;
+
+  return Number.isFinite(lastSeen) &&
+    elapsed >= 0 &&
+    elapsed < PATIENT_PRESENCE_TIMEOUT;
 }
 
 function formatLastSeen(value) {
@@ -245,6 +278,8 @@ function SearchableMultiSelect({
 function Userlist()
 {
   const [users, setUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
   const [page, setPage] = useState(1);
   const [showArchived, setShowArchived] = useState(false);
@@ -323,19 +358,21 @@ function Userlist()
   dental_habits: []
 });
 
-  async function fetchUsers()
-  {
-    try
-    {
-      const result = await getUsersApi({
-        page,
-        archived: showArchived,
-        name: appliedFilters.name,
-        role: appliedFilters.type,
-        year: appliedFilters.year,
-      });
+  async function fetchUsers(showLoading = true)
+{
+  if (showLoading) setLoadingUsers(true);
 
-      const formattedUsers = result.users.map((u) => ({
+  try
+  {
+    const result = await getUsersApi({
+      page,
+      archived: showArchived,
+      name: appliedFilters.name,
+      role: appliedFilters.type,
+      year: appliedFilters.year,
+    });
+
+    const formattedUsers = result.users.map((u) => ({
       id: u.id,
       first_name: u.first_name,
       middle_name: u.middle_name,
@@ -351,28 +388,32 @@ function Userlist()
       civilstatus: u.civilstatus,
       occupation: u.occupation,
       company: u.company,
-        created: new Date(u.created_at).toLocaleDateString("en-US", {
-          month: "short", day: "numeric", year: "numeric",
-        }),
-        is_archived: Boolean(u.is_archived),
-        is_online: u.is_online,
-        last_seen_at: u.last_seen_at,
-        isActiveNow: isUserActive(u),
-        lastOnline:
-        u.is_online
+      created: new Date(u.created_at).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric",
+      }),
+      is_archived: Boolean(u.is_archived),
+      is_online: u.is_online,
+      last_seen_at: u.last_seen_at,
+      isActiveNow: isUserActive(u),
+      lastOnline:
+        isUserActive(u)
           ? "Online"
           : formatLastSeen(u.last_seen_at),
       }));
 
-      setUsers(formattedUsers);
-      setTotalUsers(result.total ?? 0);
-    }
-    catch (error)
-    {
-      console.error("Fetch users error:", error);
-      alert(error.message);
-    }
+    setUsers(formattedUsers);
+    setTotalUsers(result.total ?? 0);
   }
+  catch (error)
+  {
+    console.error("Fetch users error:", error);
+    alert(error.message);
+  }
+  finally
+  {
+    if (showLoading) setLoadingUsers(false);
+  }
+}
 
   async function archiveUser(id)
   {
@@ -573,6 +614,8 @@ function Userlist()
 
   async function saveEditUser()
 {
+  if (savingEdit) return;
+  setSavingEdit(true);
   try
   {
     const payload =
@@ -725,15 +768,10 @@ function Userlist()
 }
     };
 
-    console.log("UPDATE PAYLOAD:", payload);
-
-    const result =
-      await updateUserApi(
-        editingUser.id,
-        payload
-      );
-
-    console.log(result);
+    await updateUserApi(
+      editingUser.id,
+      payload
+    );
 
     alert("Patient successfully updated!");
 
@@ -747,7 +785,12 @@ function Userlist()
 
     alert(error.message);
   }
+  finally
+  {
+    setSavingEdit(false);
+  }
 }
+
 
   function toggleCheckbox(field, value)
   {
@@ -787,8 +830,8 @@ function Userlist()
   fetchUsers();
 
   const interval = setInterval(() => {
-    fetchUsers();
-  }, 30000);
+  fetchUsers(false);
+}, 30000);
 
   return () => clearInterval(interval);
 }, [page, appliedFilters, showArchived]);
@@ -828,7 +871,7 @@ const isMinor =
         <h2>{showArchived ? "Archived Users" : "Users"}</h2>
         <span className="users-total-badge">{totalUsers} total users</span>
         <button className="btn-go" style={{ marginLeft: "auto" }} onClick={() => {setShowArchived(!showArchived);  setPage(1);}}>
-          {showArchived ? "Show Active Users" : "Show Archived Users"}
+          {showArchived ? "Show All Users" : "Show Archived Users"}
         </button>
       </div>
 
@@ -856,8 +899,8 @@ const isMinor =
           </div>
 
           <div className="filter-actions">
-            <button className="btn-go" onClick={handleGo}>Apply</button>
-            <button className="btn-clear" onClick={handleClear}>Clear</button>
+            <button className="btn-go" onClick={handleGo} disabled={loadingUsers}>{loadingUsers ? "Loading…" : "Apply"}</button>
+            <button className="btn-clear" onClick={handleClear} disabled={loadingUsers}>Clear</button>
           </div>
         </div>
 
@@ -873,7 +916,9 @@ const isMinor =
             <span>Status</span>
           </div>
 
-          {users.length === 0 ? (
+        {loadingUsers ? (
+            <div className="users-empty users-loading" role="status">Loading users…</div>
+          ) : users.length === 0 ? (
             <div className="users-empty">No users found.</div>
           ) : (
             users.map((u, i) => (
@@ -958,8 +1003,8 @@ const isMinor =
 
       </div>
 
-      {editingUser && (
-        <div className="edit-modal-overlay" onClick={(e) => e.target === e.currentTarget && setEditingUser(null)}>
+            {editingUser && (
+        <div className="edit-modal-overlay" onClick={(e) => !savingEdit && e.target === e.currentTarget && setEditingUser(null)}>
           <div className="edit-modal">
             <div className="modal-left">
               <div className={`modal-left-avatar ${AVATAR_COLORS[users.findIndex(u => u.id === editingUser.id) % AVATAR_COLORS.length]}`}>
@@ -984,11 +1029,12 @@ const isMinor =
 
             <div className="modal-right">
               <div className="modal-right-header">
-                <h3>TEST NEW MODAL — Edit {isPatient ? "Patient" : "User"}</h3>
-                <button className="modal-close-btn" onClick={() => setEditingUser(null)}>✕</button>
+                <h3>Edit {isPatient ? "Patient" : "User"}</h3>
+                <button className="modal-close-btn" disabled={savingEdit} onClick={() => setEditingUser(null)}>✕</button>
               </div>
 
-              <div className="modal-section-title">Personal Information</div>
+              <div className="modal-card">
+              <div className="modal-section-title"><i className="bi bi-person-vcard" />Personal Information</div>
               <div className="modal-row">
                 {["first_name", "middle_name", "last_name"].map((field) => (
                   <div className="modal-field" key={field}>
@@ -1048,6 +1094,7 @@ const isMinor =
                   <label>Company</label>
                   <input className="modal-input" value={editForm.company || ""} disabled={!canEditUsers} onChange={(e) => setEditForm({ ...editForm, company: e.target.value })} />
                 </div>
+              </div>
               </div>
               {isPatient && (
   <>
@@ -1345,8 +1392,8 @@ const isMinor =
               )}
 
               <div className="edit-modal-actions">
-                <button className="btn-clear" onClick={() => setEditingUser(null)}>Cancel</button>
-                {canEditUsers && (<button className="btn-go" onClick={saveEditUser}>Save Changes</button>)}
+                <button className="btn-modal-cancel" disabled={savingEdit} onClick={() => setEditingUser(null)}>Cancel</button>
+                {canEditUsers && (<button className="btn-modal-save" disabled={savingEdit} onClick={saveEditUser}>{savingEdit ? "Saving…" : "Save Changes"}</button>)}
               </div>
             </div>
           </div>

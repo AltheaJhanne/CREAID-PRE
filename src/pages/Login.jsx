@@ -5,6 +5,7 @@ import logo from "../assets/creaid.jpg";
 import "../App.css";
 import { loginApi } from "../api/auth";
 import { updateUserPresenceApi } from "../api/users";
+import { supabase } from "../lib/supabase";
 
 function Login() 
 {
@@ -13,19 +14,36 @@ function Login()
   const navigate = useNavigate();
   const { setRole } = useAuth();
 
-const handleLogin =
-async (e) => {
-
+const handleLogin = async (e) => {
   e.preventDefault();
 
   try {
+    const result = await loginApi(
+      username,
+      password
+    );
 
-    const result =
-      await loginApi(
-        username,
-        password
+    // Establish the frontend Supabase session
+    if (
+      !result.session?.access_token ||
+      !result.session?.refresh_token
+    ) {
+      throw new Error(
+        "Unable to establish your login session."
       );
+    }
 
+    const { error: sessionError } =
+      await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token
+      });
+
+    if (sessionError) {
+      throw sessionError;
+    }
+
+    // Preserve existing user information
     localStorage.setItem(
       "role",
       result.user.role
@@ -33,24 +51,19 @@ async (e) => {
 
     localStorage.setItem(
       "user",
-      JSON.stringify(
-        result.user
-      )
+      JSON.stringify(result.user)
     );
 
-    setRole(
-  result.user.role
-);
+    setRole(result.user.role);
 
-await updateUserPresenceApi(
-  result.user.id,
-  true
-);
+    await updateUserPresenceApi(
+      result.user.id,
+      true
+    );
 
-navigate("/dashboard");
+    navigate("/dashboard");
 
   } catch (err) {
-
     console.error(err);
 
     alert(

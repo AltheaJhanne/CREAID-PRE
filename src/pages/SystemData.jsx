@@ -1,73 +1,144 @@
 import { useState, useEffect } from "react";
+import { Icon } from "@iconify/react";
 import "../styles/systemdata.css";
 import { supabase } from "../lib/supabase";
+
+const PAGE_SIZE = 10;
 
 const CATEGORIES = [
   {
     key: "services",
     label: "Services",
-    icon: "bi-receipt",
+    icon: "bi:receipt",
     color: "blue",
     pageTitle: "Services / Bill Items",
-    pageSubtitle: "Manage account services or bill items list.",
     addLabel: "+ New Service / Bill Item",
     columns: ["Name", "Details", "Default Amount", "Duration"],
   },
   {
     key: "medicines",
     label: "Medicines",
-    icon: "bi-capsule",
+    icon: "bi:capsule",
     color: "purple",
     pageTitle: "Medicines",
-    pageSubtitle: "Manage clinic medicine inventory list.",
     addLabel: "+ New Medicine",
     columns: ["Name", "Generic Name", "Dosage", "Unit", "Stock"],
   },
   {
     key: "templates",
     label: "Templates",
-    icon: "bi-file-earmark-text",
+    icon: "bi:file-earmark-text",
     color: "amber",
     pageTitle: "Templates",
-    pageSubtitle: "Manage document and prescription templates.",
     addLabel: "+ New Template",
     columns: ["Name", "Type", "Last Updated"],
   },
   {
     key: "dental-habits",
     label: "Dental Habits",
-    icon: "bi-clipboard2-pulse",
+    icon: "bi:clipboard2-pulse",
     color: "coral",
     pageTitle: "Dental Habits",
-    pageSubtitle: "Manage dental habit entries for patient records.",
     addLabel: "+ New Dental Habit",
     columns: ["Habit Name", "Description", "Risk Level"],
   },
   {
     key: "medical-conditions",
     label: "Medical Conditions",
-    icon: "bi-heart-pulse",
+    icon: "bi:heart-pulse",
     color: "red",
     pageTitle: "Medical Conditions",
-    pageSubtitle: "Manage medical condition entries used in patient charts.",
     addLabel: "+ New Condition",
     columns: ["Condition Name", "ICD Code", "Notes"],
   },
   {
     key: "tooth-items",
     label: "Tooth Items",
-    icon: "bi-grid-3x3-gap",
+    icon: "bi:grid-3x3-gap",
     color: "green",
     pageTitle: "Tooth Items",
-    pageSubtitle: "Manage tooth chart item definitions.",
     addLabel: "+ New Tooth Item",
     columns: ["Name", "Abbreviation", "Color Tag", "Category"],
   },
 ];
 
+const TABLE_MAP = {
+  medicines: "medicines",
+  services: "services",
+  hmo: "hmo",
+  "dental-habits": "dental_habits",
+  "medical-conditions": "medical_conditions",
+  "tooth-items": "tooth_items",
+  templates: "templates",
+};
+
+const FIELD_MAP = {
+  "Name": "name",
+  "Generic Name": "generic_name",
+  "Dosage": "dosage",
+  "Unit": "unit",
+  "Stock": "stock",
+  "Details": "description",
+  "Default Amount": "price",
+  "Duration": "duration",
+  "Coverage Details": "coverage_details",
+  "Discount %": "discount_percent",
+  "Status": "status",
+  "Habit Name": "name",
+  "Description": "description",
+  "Risk Level": "risk_level",
+  "Condition Name": "name",
+  "ICD Code": "icd_code",
+  "Notes": "notes",
+  "Abbreviation": "abbreviation",
+  "Color Tag": "color_tag",
+  "Category": "category",
+  "Type": "type",
+  "Last Updated": "updated_at",
+};
+
+const MODAL_TITLES = {
+  hmo: ["Add HMO", "Edit HMO"],
+  services: ["Add Service", "Edit Service"],
+  medicines: ["Add Medicine", "Edit Medicine"],
+  templates: ["Add Template", "Edit Template"],
+  "dental-habits": ["Add Dental Habits", "Edit Dental Habits"],
+  "medical-conditions": ["Add Condition", "Edit Condition"],
+  "tooth-items": ["Add Tooth Items", "Edit Tooth Items"],
+};
+
+function StatusBadge({ value }) {
+  const isActive = value?.toLowerCase() === "active";
+
+  return (
+    <span
+      className={`mf-badge ${
+        isActive ? "mf-badge-active" : "mf-badge-inactive"
+      }`}
+    >
+      {value || "—"}
+    </span>
+  );
+}
+
+function RiskBadge({ value }) {
+  const tone = {
+    Low: "mf-badge-low",
+    Moderate: "mf-badge-moderate",
+    High: "mf-badge-high",
+  }[value] || "mf-badge-inactive";
+
+  return (
+    <span className={`mf-badge ${tone}`}>
+      {value || "—"}
+    </span>
+  );
+}
+
 function MasterfileTable({ category, onBack }) {
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [coverageDetails, setCoverageDetails] = useState("");
   const [discountPercent, setDiscountPercent] = useState("");
@@ -355,7 +426,62 @@ async function handleUpdate()
   fetchRows();
 }
 
-  async function handleAddMedicine() {
+  function resetForm() {
+  setName("");
+  setCoverageDetails("");
+  setDiscountPercent("");
+  setStatus("Active");
+  setDetails("");
+  setDefaultAmount("");
+  setAutoAdd(false);
+  setDurationMinutes("");
+  setGenericName("");
+  setDosage("");
+  setUnit("");
+  setStock("");
+  setDescription("");
+  setRiskLevel("Low");
+  setIcdCode("");
+  setNotes("");
+  setAbbreviation("");
+  setColorTag("#ff0000");
+  setToothCategory("");
+  setTemplateType("");
+  setTemplateFile(null);
+}
+
+function openAdd() {
+  setEditingRow(null);
+  resetForm();
+  setShowModal(true);
+}
+
+function closeModal() {
+  setEditingRow(null);
+  setShowModal(false);
+  resetForm();
+}
+
+function handleSave() {
+  if (editingRow) {
+    handleUpdate();
+    return;
+  }
+
+  const adders = {
+    medicines: handleAddMedicine,
+    services: handleAddService,
+    hmo: handleAddHMO,
+    "dental-habits": handleAddDentalHabit,
+    "medical-conditions": handleAddMedicalCondition,
+    "tooth-items": handleAddToothItem,
+    templates: handleAddTemplate,
+  };
+
+  adders[category.key]?.();
+}
+
+async function handleAddMedicine() {
 
     const { error } = await supabase
       .from("medicines")
@@ -606,566 +732,467 @@ async function handleAddTemplate()
   fetchRows();
 }
 
-  const fieldMap = {
-    "Name": "name",
-    "Generic Name": "generic_name",
-    "Dosage": "dosage",
-    "Unit": "unit",
-    "Stock": "stock",
+ 
+  const filtered = rows.filter((r) =>
+    Object.values(r).some((v) =>
+      String(v ?? "")
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    )
+  );
 
-    "Details": "description",
-    "Default Amount": "price",
-    "Duration": "duration",
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE) || 1;
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const visibleRows = filtered.slice(
+    pageStart,
+    pageStart + PAGE_SIZE
+  );
 
-    "Coverage Details": "coverage_details",
-    "Discount %": "discount_percent",
-    "Status": "status",
-
-    "Habit Name": "name",
-    "Description": "description",
-    "Risk Level": "risk_level",
-
-    "Condition Name": "name",
-    "ICD Code": "icd_code",
-    "Notes": "notes",
-
-    "Abbreviation": "abbreviation",
-    "Color Tag": "color_tag",
-    "Category": "category",
-
-    "Type": "type",
-    "Last Updated": "updated_at",
-  };
-
-  return (
-    <div className="mf-table-view">
-
-      {/* MODAL */}
-      {/* MODAL */}
-{showModal && (
-
-  <div className="mf-modal-overlay">
-
-    <div className="mf-modal">
-
-      {category.key === "templates" && (
-<>
-  <h2>
-    {
-      editingRow
-      ? "Edit Template"
-      : "Add Template"
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
     }
-  </h2>
+  }, [currentPage, totalPages]);
 
-  <div className="mf-modal-form">
-
-    <input
-      type="text"
-      placeholder="Template Name"
-      value={name}
-      onChange={(e) =>
-        setName(
-          e.target.value
-        )
-      }
-    />
-
-    <select
-  value={templateType}
-  onChange={(e)=>
-    setTemplateType(e.target.value)
+  function handleSearch(value) {
+    setSearch(value);
+    setCurrentPage(1);
   }
->
 
-<option value="">
-Select Template
-</option>
+  function renderPagination() {
+    const range = [];
 
-<option value="xray">
-X-Ray Request
-</option>
-
-<option value="lab">
-Laboratory Result
-</option>
-
-<option value="clearance">
-Medical Clearance
-</option>
-
-<option value="consent">
-Consent Form
-</option>
-
-<option value="prescription">
-Prescription
-</option>
-
-<option value="referral">
-Referral Letter
-</option>
-
-<option value="other">
-Other
-</option>
-
-</select>
-
-    <input
-      type="file"
-      onChange={(e) =>
-        setTemplateFile(
-          e.target.files[0]
-        )
+    for (let i = 1; i <= totalPages; i++) {
+      if (
+        i === 1 ||
+        i === totalPages ||
+        (i >= currentPage - 1 && i <= currentPage + 1)
+      ) {
+        range.push(i);
       }
-    />
+    }
 
-  </div>
+    const pages = [];
+    let prev = null;
 
-  <div className="mf-modal-actions">
-
-    <button
-      className="mf-save-btn"
-      onClick={
-        editingRow
-        ? handleUpdate
-        : handleAddTemplate
+    for (const page of range) {
+      if (prev !== null && page - prev > 1) {
+        pages.push(
+          <span
+            key={`e-${page}`}
+            className="mf-page-ellipsis"
+          >
+            …
+          </span>
+        );
       }
-    >
-      Save
-    </button>
 
-    <button
-      className="mf-cancel-btn"
-      onClick={() =>
-      {
-        setEditingRow(null);
-        setShowModal(false);
-      }}
-    >
-      Cancel
-    </button>
+      pages.push(
+        <button
+          key={page}
+          className={`mf-page-btn${
+            currentPage === page ? " mf-page-active" : ""
+          }`}
+          onClick={() => setCurrentPage(page)}
+        >
+          {page}
+        </button>
+      );
 
-  </div>
-</>
-)}
+      prev = page;
+    }
 
-      {/* MEDICINES MODAL */}
-      {category.key === "medicines" && (
+    return pages;
+  }
+
+  const modalTitle =
+    MODAL_TITLES[category.key]?.[editingRow ? 1 : 0] ??
+    (editingRow ? "Edit" : "Add");
+
+  function renderCell(col, row) {
+    const value = row[FIELD_MAP[col]];
+
+    if (col === "Color Tag") {
+      return (
+        <td key={col}>
+          <div
+            className="mf-color-box"
+            style={{ backgroundColor: value || "#ccc" }}
+          />
+        </td>
+      );
+    }
+
+    if (col === "Status") {
+      return (
+        <td key={col}>
+          <StatusBadge value={value} />
+        </td>
+      );
+    }
+
+    if (col === "Risk Level") {
+      return (
+        <td key={col}>
+          <RiskBadge value={value} />
+        </td>
+      );
+    }
+
+    if (col === "Last Updated" && value) {
+      return (
+        <td key={col}>
+          {new Date(value).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </td>
+      );
+    }
+
+    return <td key={col}>{value ?? "—"}</td>;
+  }
+
+  function renderModalForm() {
+    const key = category.key;
+
+    if (key === "templates") {
+      return (
         <>
-          <h2>
-  {editingRow ? "Edit Medicine" : "Add Medicine"}
-</h2>
+          <input
+            type="text"
+            placeholder="Template Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
 
-          <div className="mf-modal-form">
+          <select
+            value={templateType}
+            onChange={(e) => setTemplateType(e.target.value)}
+          >
+            <option value="">Select Template</option>
+            <option value="xray">X-Ray Request</option>
+            <option value="lab">Laboratory Result</option>
+            <option value="clearance">Medical Clearance</option>
+            <option value="consent">Consent Form</option>
+            <option value="prescription">Prescription</option>
+            <option value="referral">Referral Letter</option>
+            <option value="other">Other</option>
+          </select>
 
-            <input
-              type="text"
-              placeholder="Medicine Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+          <div className="mf-file-wrap">
+            <label className="mf-file-label">
+              <Icon icon="bi:paperclip" aria-hidden="true" />
 
-            <input
-              type="text"
-              placeholder="Generic Name"
-              value={genericName}
-              onChange={(e) => setGenericName(e.target.value)}
-            />
+              {templateFile
+                ? templateFile.name
+                : "Attach file (optional)"}
 
-            <input
-              type="text"
-              placeholder="Dosage"
-              value={dosage}
-              onChange={(e) => setDosage(e.target.value)}
-            />
-
-            <input
-              type="text"
-              placeholder="Unit"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-            />
-
-            <input
-              type="number"
-              placeholder="Stock"
-              value={stock}
-              onChange={(e) => setStock(e.target.value)}
-            />
-
-          </div>
-
-          <div className="mf-modal-actions">
-
-            <button
-              className="mf-save-btn"
-              onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddMedicine
-}
-            >
-              Save
-            </button>
-
-            <button
-              className="mf-cancel-btn"
-              onClick={() => setShowModal(false)}
-            >
-              Cancel
-            </button>
-
+              <input
+                type="file"
+                className="mf-file-input"
+                onChange={(e) =>
+                  setTemplateFile(e.target.files[0])
+                }
+              />
+            </label>
           </div>
         </>
-      )}
+      );
+    }
 
-      {/* SERVICES MODAL */}
-      {category.key === "services" && (
+    if (key === "medicines") {
+      return (
         <>
-          <h2>
-  {editingRow ? "Edit Service" : "Add Service"}
-</h2>
+          <input
+            type="text"
+            placeholder="Medicine Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
 
-          <div className="mf-modal-form">
+          <input
+            type="text"
+            placeholder="Generic Name"
+            value={genericName}
+            onChange={(e) => setGenericName(e.target.value)}
+          />
 
-            <input
-              type="text"
-              placeholder="Service Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+          <input
+            type="text"
+            placeholder="Dosage"
+            value={dosage}
+            onChange={(e) => setDosage(e.target.value)}
+          />
 
-            <textarea
-              placeholder="Details"
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-            />
+          <input
+            type="text"
+            placeholder="Unit"
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+          />
 
-            <input
-              type="number"
-              placeholder="Default Amount"
-              value={defaultAmount}
-              onChange={(e) => setDefaultAmount(e.target.value)}
-            />
+          <input
+            type="number"
+            placeholder="Stock"
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+          />
+        </>
+      );
+    }
+
+    if (key === "services") {
+      return (
+        <>
+          <input
+            type="text"
+            placeholder="Service Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+
+          <textarea
+            placeholder="Details"
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+          />
+
+          <input
+            type="number"
+            placeholder="Default Amount"
+            value={defaultAmount}
+            onChange={(e) => setDefaultAmount(e.target.value)}
+          />
 
           <input
             type="number"
             placeholder="Duration Minutes"
             value={durationMinutes}
             onChange={(e) =>
-            setDurationMinutes(
-            e.target.value
-    )
-  }
-/>
+              setDurationMinutes(e.target.value)
+            }
+          />
 
-            <label className="mf-checkbox">
+          <label className="mf-checkbox">
+            <input
+              type="checkbox"
+              checked={autoAdd}
+              onChange={(e) => setAutoAdd(e.target.checked)}
+            />
+            Auto Add Service
+          </label>
+        </>
+      );
+    }
 
+    if (key === "hmo") {
+      return (
+        <>
+          <input
+            type="text"
+            placeholder="HMO Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+
+          <textarea
+            placeholder="Coverage Details"
+            value={coverageDetails}
+            onChange={(e) =>
+              setCoverageDetails(e.target.value)
+            }
+          />
+
+          <input
+            type="number"
+            placeholder="Discount Percent"
+            value={discountPercent}
+            onChange={(e) =>
+              setDiscountPercent(e.target.value)
+            }
+          />
+
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </>
+      );
+    }
+
+    if (key === "dental-habits") {
+      return (
+        <>
+          <input
+            type="text"
+            placeholder="Habit Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+
+          <textarea
+            placeholder="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+
+          <select
+            value={riskLevel}
+            onChange={(e) => setRiskLevel(e.target.value)}
+          >
+            <option value="Low">Low</option>
+            <option value="Moderate">Moderate</option>
+            <option value="High">High</option>
+          </select>
+        </>
+      );
+    }
+
+    if (key === "medical-conditions") {
+      return (
+        <>
+          <input
+            type="text"
+            placeholder="Condition Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+
+          <input
+            type="text"
+            placeholder="ICD Code"
+            value={icdCode}
+            onChange={(e) => setIcdCode(e.target.value)}
+          />
+
+          <textarea
+            placeholder="Notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </>
+      );
+    }
+
+    if (key === "tooth-items") {
+      return (
+        <>
+          <input
+            type="text"
+            placeholder="Item Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+
+          <input
+            type="text"
+            placeholder="Abbreviation"
+            value={abbreviation}
+            onChange={(e) =>
+              setAbbreviation(e.target.value)
+            }
+          />
+
+          <div className="mf-color-picker">
+            <label>Color Tag</label>
+
+            <div className="mf-color-row">
               <input
-                type="checkbox"
-                checked={autoAdd}
-                onChange={(e) => setAutoAdd(e.target.checked)}
+                type="color"
+                value={colorTag}
+                onChange={(e) => setColorTag(e.target.value)}
               />
 
-              Auto Add Service
-
-            </label>
-
+              <input
+                type="text"
+                className="mf-color-hex"
+                value={colorTag}
+                onChange={(e) => setColorTag(e.target.value)}
+                maxLength={7}
+              />
+            </div>
           </div>
 
-          <div className="mf-modal-actions">
-
-            <button
-              className="mf-save-btn"
-              onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddService
-}            >
-              Save
-            </button>
-
-            <button
-              className="mf-cancel-btn"
-              onClick={() => setShowModal(false)}
-            >
-              Cancel
-            </button>
-
-          </div>
+          <select
+            value={toothCategory}
+            onChange={(e) =>
+              setToothCategory(e.target.value)
+            }
+          >
+            <option value="">Select Category</option>
+            <option value="Condition">Condition</option>
+            <option value="Restoration">Restoration</option>
+            <option value="Treatment">Treatment</option>
+            <option value="Prosthesis">Prosthesis</option>
+            <option value="Surgery">Surgery</option>
+          </select>
         </>
+      );
+    }
+
+    return null;
+  }
+
+  return (
+    <div className="mf-table-view">
+      {showModal && (
+        <div
+          className="mf-modal-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeModal();
+            }
+          }}
+        >
+          <div className="mf-modal">
+            <h2>{modalTitle}</h2>
+
+            <div className="mf-modal-form">
+              {renderModalForm()}
+            </div>
+
+            <div className="mf-modal-actions">
+              <button
+                className="mf-cancel-btn"
+                onClick={closeModal}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="mf-save-btn"
+                onClick={handleSave}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
-      {category.key === "hmo" && (
-  <>
-    <h2>
-  {editingRow ? "Edit HMO" : "Add HMO"}
-</h2>
-
-    <div className="mf-modal-form">
-
-      <input
-        type="text"
-        placeholder="HMO Name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-
-      <textarea
-        placeholder="Coverage Details"
-        value={coverageDetails}
-        onChange={(e) => setCoverageDetails(e.target.value)}
-      />
-
-      <input
-        type="number"
-        placeholder="Discount Percent"
-        value={discountPercent}
-        onChange={(e) => setDiscountPercent(e.target.value)}
-      />
-
-      <select
-        value={status}
-        onChange={(e) => setStatus(e.target.value)}
-      >
-        <option value="Active">Active</option>
-        <option value="Inactive">Inactive</option>
-      </select>
-
-    </div>
-
-    <div className="mf-modal-actions">
-
-      <button
-        className="mf-save-btn"
-        onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddHMO
-}
-      >
-        Save
-      </button>
-
-      <button
-        className="mf-cancel-btn"
-        onClick={() => setShowModal(false)}
-      >
-        Cancel
-      </button>
-
-    </div>
-  </>
-)}
-
-{category.key === "dental-habits" && (
-  <>
-    <h2>
-  {editingRow ? "Edit Dental Habits" : "Add Dental Habits"}
-</h2>
-
-    <div className="mf-modal-form">
-      <input
-        type="text"
-        placeholder="Habit Name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-
-      <textarea
-        placeholder="Description"
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-      />
-
-      <select
-        value={riskLevel}
-        onChange={(e) => setRiskLevel(e.target.value)}
-      >
-        <option value="Low">Low</option>
-        <option value="Moderate">Moderate</option>
-        <option value="High">High</option>
-      </select>
-    </div>
-
-    <div className="mf-modal-actions">
-      <button className="mf-save-btn" 
-      
-      onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddDentalHabit
-}
->
-        Save
-      </button>
-
-      <button className="mf-cancel-btn" onClick={() => setShowModal(false)}>
-        Cancel
-      </button>
-    </div>
-  </>
-)}
-
-{category.key === "medical-conditions" && (
-  <>
-    <h2>
-  {editingRow ? "Edit Condition" : "Add Condition"}
-</h2>
-
-    <div className="mf-modal-form">
-
-      <input
-        type="text"
-        placeholder="Condition Name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-
-      <input
-        type="text"
-        placeholder="ICD Code"
-        value={icdCode}
-        onChange={(e) => setIcdCode(e.target.value)}
-      />
-
-      <textarea
-        placeholder="Notes"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-      />
-
-    </div>
-
-    <div className="mf-modal-actions">
-
-      <button
-        className="mf-save-btn"
-
-        onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddMedicalCondition
-}
-      >
-        Save
-      </button>
-
-      <button
-        className="mf-cancel-btn"
-        onClick={() => setShowModal(false)}
-      >
-        Cancel
-      </button>
-
-    </div>
-  </>
-)}
-
-{category.key === "tooth-items" && (
-  <>
-    <h2>
-  {editingRow ? "Edit Tooth Items" : "Add Tooth Items"}
-</h2>
-
-    <div className="mf-modal-form">
-
-      <input
-        type="text"
-        placeholder="Item Name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-
-      <input
-        type="text"
-        placeholder="Abbreviation"
-        value={abbreviation}
-        onChange={(e) => setAbbreviation(e.target.value)}
-      />
-
-      <div className="mf-color-picker">
-
-        <label>Color Tag</label>
-
-        <input
-          type="color"
-          value={colorTag}
-          onChange={(e) => setColorTag(e.target.value)}
-        />
-
-      </div>
-
-      <select
-        value={toothCategory}
-        ovalue={toothCategory}
-        onChange={(e) => setToothCategory(e.target.value)}
-      >
-        <option value="">Select Category</option>
-        <option value="Condition">Condition</option>
-        <option value="Restoration">Restoration</option>
-        <option value="Treatment">Treatment</option>
-        <option value="Prosthesis">Prosthesis</option>
-        <option value="Surgery">Surgery</option>
-      </select>
-
-    </div>
-
-    <div className="mf-modal-actions">
-
-      <button
-        className="mf-save-btn"
-
-        onClick={
-  editingRow
-    ? handleUpdate
-    : handleAddToothItem
-}
-      >
-        Save
-      </button>
-
-      <button
-        className="mf-cancel-btn"
-        onClick={() => setShowModal(false)}
-      >
-        Cancel
-      </button>
-
-    </div>
-  </>
-)}
-
-    </div>
-
-  </div>
-)}
-
-
-      {/* TOP */}
       <div className="mf-table-top">
-
-        <button className="mf-back-btn" onClick={onBack}>
-          <i className="bi bi-arrow-left"></i>
+        <button
+          className="mf-back-btn"
+          onClick={onBack}
+        >
+          <Icon icon="bi:arrow-left" aria-hidden="true" />
           Back
         </button>
 
-        <div>
-          <h2 className="mf-table-title">{category.pageTitle}</h2>
-          <p className="mf-table-subtitle">{category.pageSubtitle}</p>
-        </div>
-
+        <h2 className="mf-table-title">
+          {category.pageTitle}
+        </h2>
       </div>
 
-      {/* TOOLBAR */}
       <div className="mf-toolbar">
-
         <div className="mf-search-wrap">
-
           <span className="mf-search-icon">
-            <i className="bi bi-search"></i>
+            <Icon icon="bi:search" aria-hidden="true" />
           </span>
 
           <input
@@ -1173,129 +1200,155 @@ Other
             type="text"
             placeholder="Search here"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearch(e.target.value)}
           />
-
         </div>
 
         <button
           className={`mf-add-btn mf-add-btn--${category.color}`}
-          onClick={() => setShowModal(true)}
+          onClick={openAdd}
         >
-          <i className="bi bi-plus-lg"></i>
+          <Icon icon="bi:plus-lg" aria-hidden="true" />
           {category.addLabel.replace(/^\+\s*/, "")}
         </button>
-
       </div>
 
-      {/* TABLE */}
       <div className="mf-table-wrap">
-
         <table className="mf-table">
-
           <thead>
             <tr>
-
               <th className="mf-th-actions">Actions</th>
 
               {category.columns.map((col) => (
                 <th key={col}>{col}</th>
               ))}
-
             </tr>
           </thead>
 
           <tbody>
-
-            {rows.length === 0 ? (
+            {visibleRows.length === 0 ? (
               <tr>
                 <td
                   colSpan={category.columns.length + 1}
                   className="mf-empty"
                 >
-                  No records found. Click{" "}
-                  <strong>{category.addLabel}</strong> to get started.
+                  {search ? (
+                    <>
+                      No results for <strong>"{search}"</strong>
+                    </>
+                  ) : (
+                    <>
+                      No records found. Click{" "}
+                      <strong>{category.addLabel}</strong>
+                      {" "}to get started.
+                    </>
+                  )}
                 </td>
               </tr>
             ) : (
-              rows.map((row, i) => (
-                <tr key={i}>
+              visibleRows.map((row, i) => (
+                <tr key={row.id ?? i}>
+                  <td>
+                    <div className="mf-actions-cell">
+                      <button
+                        className="mf-action-edit"
+                        title="Edit"
+                        aria-label="Edit"
+                        onClick={() => handleEdit(row)}
+                      >
+                        <Icon
+                          icon="bi:pencil-square"
+                          aria-hidden="true"
+                        />
+                      </button>
 
-                  <td className="mf-actions-cell">
+                      <button
+                        className="mf-action-del"
+                        title="Archive"
+                        aria-label="Archive"
+                        onClick={() => handleArchive(row.id)}
+                      >
+                        <Icon
+                          icon="bi:archive"
+                          aria-hidden="true"
+                        />
+                      </button>
 
-                    <button
-  className="mf-action-edit"
-  title="Edit"
-  onClick={() =>
-    handleEdit(row)
-  }
->
-  <i className="bi bi-pencil-square"></i>
-</button>
-
-                    <button
-  className="mf-action-del"
-  title="Archive"
-  onClick={() =>
-    handleArchive(row.id)
-  }
->
-  <i className="bi bi-archive"></i>
-</button>
-
-{row.file_url && (
-  <a
-    className="mf-action-edit"
-    title="View File"
-    href={
-      supabase.storage
-        .from("template-files")
-        .getPublicUrl(row.file_url)
-        .data.publicUrl
-    }
-    target="_blank"
-    rel="noopener noreferrer"
-  >
-  <i className="bi bi-eye"></i>
-  </a>
-)}
-
+                      {row.file_url && (
+                        <a
+                          className="mf-action-edit"
+                          title="View File"
+                          aria-label="View file"
+                          href={
+                            supabase.storage
+                              .from("template-files")
+                              .getPublicUrl(row.file_url)
+                              .data.publicUrl
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Icon
+                            icon="bi:eye"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      )}
+                    </div>
                   </td>
 
-                  {category.columns.map((col, index) => {
-
-  const value = row[fieldMap[col]];
-
-  if (col === "Color Tag") {
-    return (
-      <td key={index}>
-        <div
-          className="mf-color-box"
-          style={{
-            backgroundColor: value || "#ccc"
-          }}
-        />
-      </td>
-    );
-  }
-
-  return (
-    <td key={index}>
-      {value ?? "—"}
-    </td>
-  );
-})}
-
+                  {category.columns.map((col) =>
+                    renderCell(col, row)
+                  )}
                 </tr>
               ))
             )}
-
           </tbody>
-
         </table>
-
       </div>
 
+      <div className="mf-pagination">
+        <span className="mf-page-info">
+          {filtered.length > 0
+            ? `Showing ${pageStart + 1}–${Math.min(
+                pageStart + PAGE_SIZE,
+                filtered.length
+              )} of ${filtered.length}`
+            : "No records"}
+        </span>
+
+        <div className="mf-page-controls">
+          <button
+            className={`mf-page-btn${
+              currentPage === 1 ? " mf-page-disabled" : ""
+            }`}
+            onClick={() =>
+              currentPage > 1 &&
+              setCurrentPage(currentPage - 1)
+            }
+            disabled={currentPage === 1}
+          >
+            ‹
+          </button>
+
+          {renderPagination()}
+
+          <button
+            className={`mf-page-btn${
+              currentPage >= totalPages
+                ? " mf-page-disabled"
+                : ""
+            }`}
+            onClick={() =>
+              currentPage < totalPages &&
+              setCurrentPage(currentPage + 1)
+            }
+            disabled={currentPage >= totalPages}
+          >
+            ›
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1304,17 +1357,27 @@ function SystemData() {
   const [active, setActive] = useState(null);
 
   if (active) {
-    const category = CATEGORIES.find((c) => c.key === active);
+    const category = CATEGORIES.find(
+      (c) => c.key === active
+    );
 
     return (
       <div className="admin-container">
         <div className="admin-main">
           <div className="dashboard-content">
-            <div className="systemdata-container">
-              <MasterfileTable
-                category={category}
-                onBack={() => setActive(null)}
-              />
+            <div className="systemdata-page">
+              <div className="systemdata-header">
+                <h1 className="systemdata-title">
+                  Masterfiles
+                </h1>
+              </div>
+
+              <div className="systemdata-container">
+                <MasterfileTable
+                  category={category}
+                  onBack={() => setActive(null)}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1326,34 +1389,42 @@ function SystemData() {
     <div className="admin-container">
       <div className="admin-main">
         <div className="dashboard-content">
-          <div className="systemdata-container">
-
-            <h2 className="systemdata-title">
-              Masterfiles
-            </h2>
-
-            <div className="masterfiles-grid">
-
-              {CATEGORIES.map((item) => (
-                <div
-                  key={item.key}
-                  className={`masterfile-card masterfile-card--${item.color}`}
-                  onClick={() => setActive(item.key)}
-                >
-
-                  <div className="masterfile-icon">
-                    <i className={`bi ${item.icon}`}></i>
-                  </div>
-
-                  <div className="masterfile-label">
-                    {item.label}
-                  </div>
-
-                </div>
-              ))}
-
+          <div className="systemdata-page">
+            <div className="systemdata-header">
+              <h1 className="systemdata-title">
+                Masterfiles
+              </h1>
             </div>
 
+            <div className="systemdata-container">
+              <div className="masterfiles-grid">
+                {CATEGORIES.map((item) => (
+                  <div
+                    key={item.key}
+                    className={`masterfile-card masterfile-card--${item.color}`}
+                    onClick={() => setActive(item.key)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) =>
+                      e.key === "Enter" &&
+                      setActive(item.key)
+                    }
+                  >
+                    <div className="masterfile-icon">
+                      <Icon
+                        icon={item.icon}
+                        color="#ffffff"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    <div className="masterfile-label">
+                      {item.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>

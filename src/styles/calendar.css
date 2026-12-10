@@ -185,7 +185,7 @@
 
 .legend-dot.pending-verification
 {
-  background: #e3bb44;
+  background: #f4c430;
 }
 
 .legend-dot.scheduled
@@ -200,7 +200,7 @@
 
 .legend-dot.no-show
 {
-  background: #f59e0b;
+  background: #ff7a1a;
 }
 
 .legend-dot.cancelled
@@ -211,6 +211,14 @@
 .legend-dot.rejected
 {
   background: #6b7280;
+}
+
+.calendar-loading
+{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 60px 0;
 }
 
 .year-grid
@@ -315,10 +323,66 @@
   box-shadow: inset 0 0 0 1.5px rgba(250, 19, 119, 0.4);
 }
 
+.calendar-cell.past
+{
+  background: #faf9fa;
+  color: #c4c0d6;
+}
+
+.calendar-cell.past:nth-child(7n),
+.calendar-cell.past:nth-child(7n-6)
+{
+  color: #f3b8d1;
+}
+
+.calendar-cell.past:hover
+{
+  background: #f5f3f7;
+  box-shadow: none;
+}
+
 .calendar-cell:not(.empty):hover
 {
   background: #fff0f6;
   box-shadow: inset 0 0 0 1.5px rgba(250, 19, 119, 0.3);
+}
+
+.calendar-cell.holiday
+{
+  background: #fff5f5;
+  border: 1px solid #fecaca;
+}
+
+.calendar-cell.holiday:hover
+{
+  background: #fee2e2;
+}
+
+.calendar-date
+{
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.holiday-badge
+{
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.holiday-name
+{
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #991b1b;
+  font-weight: 600;
 }
 
 .calendar-cell-dots
@@ -342,8 +406,8 @@
 
 .calendar-cell-dot.pending-verification
 {
-  background: #e3bb44;
-  box-shadow: 0 0 4px rgba(227, 187, 68, 0.5);
+  background: #f4c430;
+  box-shadow: 0 0 4px rgba(244, 196, 48, 0.5);
 }
 
 .calendar-cell-dot.scheduled
@@ -360,8 +424,8 @@
 
 .calendar-cell-dot.no-show
 {
-  background: #f59e0b;
-  box-shadow: 0 0 4px rgba(245, 158, 11, 0.5);
+  background: #ff7a1a;
+  box-shadow: 0 0 4px rgba(255, 122, 26, 0.5);
 }
 
 .calendar-cell-dot.cancelled
@@ -374,6 +438,36 @@
 {
   background: #6b7280;
   box-shadow: 0 0 4px rgba(107, 114, 128, 0.5);
+}
+
+.calendar-cell:hover .calendar-cell-dot.pending-verification
+{
+  background: #d4a017;
+}
+
+.calendar-cell:hover .calendar-cell-dot.scheduled
+{
+  background: #d40b62;
+}
+
+.calendar-cell:hover .calendar-cell-dot.completed
+{
+  background: #1e7a55;
+}
+
+.calendar-cell:hover .calendar-cell-dot.no-show
+{
+  background: #d4610f;
+}
+
+.calendar-cell:hover .calendar-cell-dot.cancelled
+{
+  background: #7a8085;
+}
+
+.calendar-cell:hover .calendar-cell-dot.rejected
+{
+  background: #4b5563;
 }
 
 .week-calendar
@@ -467,6 +561,16 @@
   min-height: 704px;
 }
 
+.week-day-column.past
+{
+  background: #faf9fa;
+}
+
+.week-day-column.past .week-appointment
+{
+  opacity: 0.55;
+}
+
 .week-slot
 {
   height: 44px;
@@ -485,23 +589,42 @@
   position: absolute;
   left: 4px;
   right: 4px;
+  box-sizing: border-box;
   border: none;
   border-left: 3px solid transparent;
   color: white;
   border-radius: 8px;
-  padding: 6px;
+  padding: 6px 8px;
   cursor: pointer;
   font-size: 11px;
+  line-height: 1.3;
   overflow: hidden;
   z-index: 10;
-  transition: 0.2s;
+  transition: z-index 0s, box-shadow 0.2s, transform 0.2s, background 0.2s;
   box-shadow: 0 1px 3px rgba(21, 14, 67, 0.08);
+}
+
+.week-appointment strong
+{
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-appointment div
+{
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .week-appointment:hover
 {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(250, 19, 119, 0.25);
+  z-index: 50;
+  box-shadow: 0 6px 18px rgba(21, 14, 67, 0.3);
+  overflow: visible;
+  height: auto !important;
 }
 
 .week-appointment-badge
@@ -516,12 +639,13 @@
   padding: 1px 6px;
   border-radius: 999px;
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .week-appointment.pending-verification
 {
-  background: rgba(227, 187, 68, 0.88);
-  border-left-color: #b3920f;
+  background: rgba(244, 196, 48, 0.9);
+  border-left-color: #d4a017;
 }
 
 .week-appointment.scheduled
@@ -538,8 +662,8 @@
 
 .week-appointment.no-show
 {
-  background: rgba(245, 158, 11, 0.88);
-  border-left-color: #c2780a;
+  background: rgba(255, 122, 26, 0.9);
+  border-left-color: #d4610f;
 }
 
 .week-appointment.cancelled
@@ -552,6 +676,36 @@
 {
   background: rgba(107, 114, 128, 0.88);
   border-left-color: #4b5563;
+}
+
+.week-appointment.pending-verification:hover
+{
+  background: rgba(212, 160, 23, 1);
+}
+
+.week-appointment.scheduled:hover
+{
+  background: rgba(212, 11, 98, 1);
+}
+
+.week-appointment.completed:hover
+{
+  background: rgba(30, 122, 85, 1);
+}
+
+.week-appointment.no-show:hover
+{
+  background: rgba(212, 97, 15, 1);
+}
+
+.week-appointment.cancelled:hover
+{
+  background: rgba(122, 128, 133, 1);
+}
+
+.week-appointment.rejected:hover
+{
+  background: rgba(75, 85, 99, 1);
 }
 
 .day-grid
@@ -630,8 +784,8 @@
 
 .hour-row.pending-verification
 {
-  background: #fdf8e9;
-  border-left-color: #e3bb44;
+  background: #fdf3d0;
+  border-left-color: #f4c430;
 }
 
 .hour-row.scheduled
@@ -660,8 +814,44 @@
 
 .hour-row.no-show
 {
-  background: #fef3e2;
-  border-left-color: #f59e0b;
+  background: #ffe9d6;
+  border-left-color: #ff7a1a;
+}
+
+.hour-row.pending-verification:hover
+{
+  background: #faecb0;
+  border-left-color: #d4a017;
+}
+
+.hour-row.scheduled:hover
+{
+  background: #ffd7e9;
+  border-left-color: #d40b62;
+}
+
+.hour-row.completed:hover
+{
+  background: #cdf0db;
+  border-left-color: #1e7a55;
+}
+
+.hour-row.no-show:hover
+{
+  background: #ffd5b0;
+  border-left-color: #d4610f;
+}
+
+.hour-row.cancelled:hover
+{
+  background: #e6e6e8;
+  border-left-color: #7a8085;
+}
+
+.hour-row.rejected:hover
+{
+  background: #e3e3e3;
+  border-left-color: #4b5563;
 }
 
 .hour-row-badge
@@ -680,7 +870,7 @@
 
 .hour-row-badge.pending-verification
 {
-  background: #e3bb44;
+  background: #f4c430;
   color: #fff;
 }
 
@@ -710,7 +900,7 @@
 
 .hour-row-badge.no-show
 {
-  background: #f59e0b;
+  background: #ff7a1a;
   color: #fff;
 }
 
@@ -729,6 +919,10 @@
   font-size: 14px;
   font-family: 'DM Sans', sans-serif;
 }
+
+/* ==========================================
+   MODAL BASE
+========================================== */
 
 .appointment-modal-overlay
 {
@@ -794,85 +988,6 @@
   transform: rotate(90deg);
 }
 
-.appt-modal-layout
-{
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
-.appt-modal-col-left,
-.appt-modal-col-right
-{
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.appt-modal-section
-{
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #ede9f8;
-}
-
-.appt-modal-section:last-child
-{
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.appt-modal-section-title
-{
-  font-size: 11px;
-  font-weight: 700;
-  color: #b0aac8;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-}
-
-.appt-modal-grid-2
-{
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 20px;
-}
-
-.appt-modal-notes-text
-{
-  margin: 0;
-  font-size: 13px;
-  color: #444;
-  line-height: 1.5;
-}
-
-.appt-modal-status-card
-{
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #ede9f8;
-}
-
-.appt-modal-status-card .appt-status-pill
-{
-  width: fit-content;
-  font-size: 14px;
-  padding: 8px 16px;
-}
-
-.appt-modal-link-group
-{
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 4px;
-}
-
 .appt-detail-item
 {
   display: flex;
@@ -897,39 +1012,6 @@
   line-height: 1.3;
 }
 
-.appt-services-section
-{
-  grid-column: 1 / -1;
-  margin-top: 8px;
-  padding-top: 18px;
-  border-top: 1px solid #ede9f8;
-}
-
-.appt-services-list
-{
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.appt-service-item
-{
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px;
-  border: 1px solid #ede9f8;
-  border-radius: 10px;
-  background: #faf9fe;
-}
-
-.appt-service-item strong
-{
-  color: #FA1377;
-}
-
 .appt-status-pill
 {
   display: inline-flex;
@@ -945,8 +1027,8 @@
 
 .appt-status-pill.pending-verification
 {
-  background: rgb(254, 254, 194);
-  color: rgb(235, 190, 44);
+  background: #f4c430;
+  color: #fff;
 }
 
 .appt-status-pill.scheduled
@@ -963,8 +1045,8 @@
 
 .appt-status-pill.no-show
 {
-  background: #fff0d6;
-  color: #b45309;
+  background: #ff7a1a;
+  color: #fff;
 }
 
 .appt-status-pill.cancelled
@@ -992,21 +1074,6 @@
   font-size: 11px;
   font-weight: 600;
   margin-top: 2px;
-}
-
-.appt-receipt-link
-{
-  display: inline-flex;
-  align-items: center;
-  color: #FA1377;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.appt-receipt-link:hover
-{
-  text-decoration: underline;
 }
 
 .appointment-modal-actions
@@ -1039,7 +1106,7 @@
 .btn-cancel-b
 {
   border: none;
-  background: #9aa0a6;
+  background: #dc2626;
   color: white;
   padding: 8px 14px;
   border-radius: 8px;
@@ -1051,7 +1118,7 @@
 
 .btn-cancel-b:hover
 {
-  background: #7a8085;
+  background: #b91c1c;
 }
 
 .btn-no-show
@@ -1075,7 +1142,7 @@
 .btn-incomplete
 {
   border: none;
-  background: #FA1377;
+  background: #2a9d6f;
   color: white;
   padding: 10px 18px;
   border-radius: 10px;
@@ -1086,18 +1153,41 @@
 
 .btn-incomplete:hover
 {
-  background: #d40b62;
+  background: #1e7a55;
 }
 
 .btn-confirm-payment
 {
-  background: #FA1377;
+  background: #2a9d6f;
   color: white;
   border: none;
   padding: 10px 18px;
   border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-confirm-payment:hover
+{
+  background: #1e7a55;
+}
+
+.btn-save
+{
+  background: #2a9d6f;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.btn-save:hover
+{
+  background: #1e7a55;
 }
 
 .btn-reschedule
@@ -1121,7 +1211,7 @@
 
 .btn-reject-booking
 {
-  background: #6b7280;
+  background: #dc2626;
   color: white;
   border: none;
   padding: 12px 22px;
@@ -1133,15 +1223,15 @@
 
 .btn-reject-booking:hover
 {
-  background: #4b5563;
+  background: #b91c1c;
   transform: translateY(-1px);
 }
 
 .modal-close-btn
 {
   border: none;
-  background: #ddd;
-  color: #333;
+  background: #dc2626;
+  color: white;
   padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
@@ -1152,7 +1242,7 @@
 
 .modal-close-btn:hover
 {
-  background: #cfcfcf;
+  background: #b91c1c;
 }
 
 .calendar-nav-btn
@@ -1271,390 +1361,9 @@
   color: #1d4ed8;
 }
 
-@media (max-width: 768px)
-{
-  .appointment-modal
-  {
-    width: 95vw;
-    padding: 18px;
-  }
-  .appt-modal-layout
-  {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-  .appt-modal-grid-2
-  {
-    grid-template-columns: 1fr;
-  }
-  .appt-modal-header h2
-  {
-    font-size: 24px;
-  }
-  .appt-detail-value
-  {
-    font-size: 13px;
-  }
-}
-
-.calendar-cell.holiday
-{
-    background: #fff5f5;
-
-    border: 1px solid #fecaca;
-}
-
-.calendar-cell.holiday:hover
-{
-    background: #fee2e2;
-}
-
-.holiday-badge
-{
-    display: inline-block;
-
-    margin-top: 4px;
-
-    padding: 2px 6px;
-
-    border-radius: 999px;
-
-    background: #ef4444;
-
-    color: white;
-
-    font-size: 10px;
-
-    font-weight: 600;
-}
-
-.holiday-name
-{
-    margin-top: 4px;
-
-    font-size: 10px;
-
-    line-height: 1.2;
-
-    color: #991b1b;
-
-    font-weight: 600;
-}
-
-.calendar-date
-{
-    font-size: 15px;
-
-    font-weight: 700;
-}
-
-/* =========================================
-   DENTCONNECT - APPOINTMENT DETAILS MODAL
-   Consistent with Payment Details
-   UI ONLY
-========================================= */
-
-.appointment-modal-overlay > .appointment-modal {
-  width: min(1050px, 94vw);
-  max-height: 92vh;
-  padding: 0;
-  overflow-y: auto;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 20px 60px rgba(21, 14, 67, 0.2);
-  font-family: 'DM Sans', sans-serif;
-}
-
-/* HEADER */
-.appointment-modal > .appt-modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding: 20px 28px;
-  background: #faf9fe;
-  border-bottom: 1.5px solid #ede9f8;
-}
-
-.appointment-modal > .appt-modal-header h2 {
-  margin: 0;
-  font-family: 'Playfair Display', serif;
-  font-size: 20px;
-  font-weight: 800;
-  color: #150e43;
-}
-
-.appointment-modal > .appt-modal-header .appt-modal-close-x {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #f0edf9;
-  color: #150e43;
-}
-
-/* TWO-COLUMN CARD LAYOUT */
-.appointment-modal > .appt-modal-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  gap: 18px;
-  padding: 22px 24px 0;
-}
-
-.appointment-modal .appt-modal-col-left,
-.appointment-modal .appt-modal-col-right {
-  gap: 16px;
-  min-width: 0;
-}
-
-/* INFORMATION CARDS */
-.appointment-modal .appt-modal-section,
-.appointment-modal .appt-modal-status-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid #ede9f8;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 3px 12px rgba(21, 14, 67, 0.035);
-}
-
-/* PINK PATIENT CARD */
-.appointment-modal .appt-modal-col-left
-  > .appt-modal-section:first-child {
-  background: linear-gradient(
-    180deg,
-    #fff0f8 0,
-    #fff0f8 48px,
-    #fff 48px
-  );
-}
-
-/* LAVENDER SCHEDULE CARD */
-.appointment-modal .appt-modal-col-left
-  > .appt-modal-section:nth-child(2) {
-  background: linear-gradient(
-    180deg,
-    #f2efff 0,
-    #f2efff 48px,
-    #fff 48px
-  );
-}
-
-/* STATUS CARD */
-.appointment-modal .appt-modal-status-card {
-  background: #faf9fe;
-}
-
-/* PAYMENT CARD */
-.appointment-modal .appt-modal-col-right
-  > .appt-modal-section {
-  background: linear-gradient(
-    180deg,
-    #f2efff 0,
-    #f2efff 48px,
-    #fff 48px
-  );
-}
-
-/* CARD HEADINGS */
-.appointment-modal .appt-modal-section-title {
-  display: block;
-  margin-bottom: 14px;
-  font-family: 'Playfair Display', serif;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #150e43;
-}
-
-/* LABELS */
-.appointment-modal .appt-detail-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: #948daf;
-}
-
-/* VALUES */
-.appointment-modal .appt-detail-value {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: #150e43;
-  overflow-wrap: anywhere;
-}
-
-.appointment-modal .appt-detail-item {
-  gap: 5px;
-}
-
-/* SCHEDULE GRID */
-.appointment-modal .appt-modal-grid-2 {
-  gap: 18px 16px;
-}
-
-/* STATUS BADGE */
-.appointment-modal .appt-status-pill {
-  width: fit-content;
-  max-width: none;
-  padding: 8px 16px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: capitalize;
-}
-
-/* PAYMENT LINKS */
-.appointment-modal .appt-modal-link-group {
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.appointment-modal .appt-receipt-link {
-  width: fit-content;
-  padding: 10px 14px;
-  border: 1px solid #f8c8e1;
-  border-radius: 9px;
-  background: #fff0f8;
-  color: #fa1377;
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.appointment-modal .appt-receipt-link:hover {
-  background: #ffe0ef;
-  text-decoration: none;
-}
-
-/* SERVICES AVAILED */
-.appointment-modal > .appt-services-section {
-  margin: 18px 24px 0;
-  padding: 0 0 16px;
-  border: 1px solid #ede9f8;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #fff;
-}
-
-.appointment-modal > .appt-services-section
-  > .appt-modal-section-title {
-  margin: 0;
-  padding: 17px 20px;
-  background: #fff0f8;
-  border-bottom: 1px solid #f7d9e9;
-  color: #150e43;
-}
-
-.appointment-modal .appt-services-list {
-  gap: 0;
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 12px 16px;
-}
-
-.appointment-modal .appt-service-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border: 1px solid #ede9f8;
-  border-radius: 0;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  color: #150e43;
-}
-
-.appointment-modal .appt-service-item:first-child {
-  border-radius: 10px 10px 0 0;
-}
-
-.appointment-modal .appt-service-item:last-child {
-  border-radius: 0 0 10px 10px;
-}
-
-.appointment-modal .appt-service-item:only-child {
-  border-radius: 10px;
-}
-
-.appointment-modal .appt-service-item strong {
-  color: #fa1377;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-/* FOOTER ACTION BUTTONS */
-.appointment-modal > .appointment-modal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin: 20px 0 0;
-  padding: 16px 24px;
-  border-top: 1.5px solid #ede9f8;
-  background: #faf9fe;
-}
-
-.appointment-modal > .appointment-modal-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 150px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: 10px;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  white-space: normal;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.appointment-modal > .appointment-modal-actions button:hover {
-  filter: brightness(0.96);
-}
-
-/* RESPONSIVE */
-@media (max-width: 700px) {
-  .appointment-modal > .appt-modal-layout {
-    grid-template-columns: 1fr;
-    padding: 16px 14px 0;
-  }
-
-  .appointment-modal > .appt-services-section {
-    margin: 16px 14px 0;
-  }
-
-  .appointment-modal > .appointment-modal-actions {
-    padding: 12px 14px;
-  }
-
-  .appointment-modal > .appointment-modal-actions button {
-    flex: 1 1 130px;
-  }
-
-  .appointment-modal > .appt-modal-header {
-    padding: 16px 18px;
-  }
-}
-
 /* ==========================================
-   DENTCONNECT APPOINTMENT DETAILS REDESIGN
-   UI ONLY - NO BUSINESS LOGIC CHANGES
+   DENTCONNECT APPOINTMENT DETAILS
+   Single card, sections share one header color
 ========================================== */
 
 .appointment-modal-overlay .dc-appointment-modal {
@@ -1666,7 +1375,7 @@
   padding: 0;
   border-radius: 20px;
   background: #fff;
-  box-shadow: 0 20px 60px rgba(21, 14, 67, .2);
+  box-shadow: 0 20px 60px rgba(21, 14, 67, 0.2);
 }
 
 /* Header */
@@ -1702,6 +1411,11 @@
   cursor: pointer;
 }
 
+.dc-appointment-modal .appt-modal-close-x:hover {
+  transform: none;
+  background: #e6e1f5;
+}
+
 /* Scrollable body */
 .dc-appointment-modal .dc-appt-body {
   flex: 1;
@@ -1710,76 +1424,76 @@
   padding: 20px 24px;
 }
 
-/* Balanced two-column layout */
-.dc-appointment-modal .dc-appt-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
+/* One container */
+.dc-appointment-modal .dc-appt-card {
+  background: #fff;
+  border: 1px solid #eadff0;
+  border-radius: 16px;
+  overflow: hidden;
 }
 
-/* Cards */
-.dc-appointment-modal .dc-appt-card {
+.dc-appointment-modal .dc-appt-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: #eadff0;
+}
+
+.dc-appointment-modal .dc-appt-section {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid #ede9f8;
-  border-radius: 16px;
   background: #fff;
-  box-shadow: 0 3px 12px rgba(21, 14, 67, .035);
 }
 
-/* Card headers */
-.dc-appointment-modal .dc-appt-card-heading {
+.dc-appointment-modal .dc-appt-services {
+  grid-column: 1 / -1;
+}
+
+/* Section headers (same color for all) */
+.dc-appointment-modal .dc-appt-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 62px;
+  gap: 10px;
   padding: 12px 18px;
+  background: #fdeaf3;
+  border-bottom: 1px solid #f7d4e6;
 }
 
-.dc-appointment-modal .dc-appt-pink {
-  background: linear-gradient(110deg, #fce7f3, #fff0f8);
-}
-
-.dc-appointment-modal .dc-appt-purple {
-  background: linear-gradient(110deg, #eeedff, #f8f5ff);
-}
-
-.dc-appointment-modal .dc-appt-card-heading > i {
+.dc-appointment-modal .dc-appt-heading i {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: #fff;
-  color: #fa1377;
-  font-size: 19px;
+  color: #e6197a;
+  font-size: 15px;
 }
 
-.dc-appointment-modal .dc-appt-purple > i {
-  color: #6254b5;
-}
-
-.dc-appointment-modal .dc-appt-card-heading h3 {
+.dc-appointment-modal .dc-appt-heading h3 {
   margin: 0;
   font-family: 'Playfair Display', serif;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: #150e43;
 }
 
-/* Card content */
-.dc-appointment-modal .dc-appt-card-content {
+/* Section content */
+.dc-appointment-modal .dc-appt-content {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  padding: 18px 20px;
-  flex: 1;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.dc-appointment-modal .dc-appt-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 18px 16px;
 }
 
 .dc-appointment-modal .appt-detail-item {
@@ -1793,7 +1507,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .5px;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
   color: #948daf;
 }
@@ -1805,13 +1519,6 @@
   line-height: 1.45;
   color: #150e43;
   overflow-wrap: anywhere;
-}
-
-.dc-appointment-modal .dc-appt-fields-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  gap: 20px 16px;
 }
 
 .dc-appointment-modal .dc-appt-capitalize {
@@ -1834,6 +1541,8 @@
 .dc-appointment-modal .appt-status-pill {
   align-self: flex-start;
   width: fit-content;
+  max-width: none;
+  white-space: nowrap;
   padding: 9px 16px;
   border-radius: 10px;
   font-size: 12px;
@@ -1878,12 +1587,8 @@
 }
 
 /* Services */
-.dc-appointment-modal .dc-appt-services {
-  margin-top: 16px;
-}
-
-.dc-appointment-modal .dc-appt-services-content {
-  padding: 14px 18px;
+.dc-appointment-modal .dc-appt-services .dc-appt-content {
+  gap: 8px;
 }
 
 .dc-appointment-modal .dc-appt-service-row {
@@ -1893,23 +1598,11 @@
   gap: 16px;
   padding: 13px 15px;
   border: 1px solid #ede9f8;
-  border-bottom: 0;
+  border-radius: 10px;
+  background: #fff;
   color: #150e43;
   font-size: 13px;
   font-weight: 600;
-}
-
-.dc-appointment-modal .dc-appt-service-row:first-child {
-  border-radius: 10px 10px 0 0;
-}
-
-.dc-appointment-modal .dc-appt-service-row:last-child {
-  border-bottom: 1px solid #ede9f8;
-  border-radius: 0 0 10px 10px;
-}
-
-.dc-appointment-modal .dc-appt-service-row:only-child {
-  border-radius: 10px;
 }
 
 .dc-appointment-modal .dc-appt-service-row strong {
@@ -1963,7 +1656,7 @@
   flex-shrink: 0;
 }
 
-/* Pastel button colors, matching Payment Details */
+/* Pastel footer button colors */
 .dc-appointment-modal > .dc-appt-actions .btn-done,
 .dc-appointment-modal > .dc-appt-actions .btn-confirm-payment {
   background: #e0f7e9;
@@ -1992,12 +1685,13 @@
 }
 
 .dc-appointment-modal > .dc-appt-actions button:hover {
-  filter: brightness(.97);
+  filter: brightness(0.97);
+  transform: none;
 }
 
 /* Responsive */
 @media (max-width: 720px) {
-  .dc-appointment-modal .dc-appt-grid {
+  .dc-appointment-modal .dc-appt-sections {
     grid-template-columns: 1fr;
   }
 
@@ -2020,7 +1714,9 @@
   }
 }
 
-/* DENTCONNECT RESCHEDULE MODAL */
+/* ==========================================
+   DENTCONNECT RESCHEDULE MODAL
+========================================== */
 
 .dc-reschedule-modal {
   width: min(480px, 94vw);
@@ -2221,4 +1917,30 @@
 .dc-reschedule-save:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+/* Calendar loading indicator */
+
+.calendar-loading-indicator::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  vertical-align: middle;
+  border: 2px solid #ede9f8;
+  border-top-color: #FA1377;
+  border-radius: 50%;
+  animation: calendar-spin .8s linear infinite;
+}
+
+@keyframes calendar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-loading-indicator::before {
+    animation: none;
+  }
 }

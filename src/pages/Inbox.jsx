@@ -2,15 +2,27 @@ import { useState, useEffect } from "react";
 import "../styles/inbox.css";
 import { supabase } from "../lib/supabase";
 import { useRef } from "react";
+import { useNotifications } from "../Context/NotificationContext";
 
 function Inbox() 
 {
+  const { refreshNotifications } = useNotifications();
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [activeMessageMenu, setActiveMessageMenu] =
-    useState(null);
+const [messages, setMessages] = useState([]);
+
+const [loadingConversations, setLoadingConversations] =
+  useState(true);
+
+const [loadingMessages, setLoadingMessages] =
+  useState(false);
+
+const messageLoads = useRef(0);
+const conversationLoads = useRef(0);
+
+const [activeMessageMenu, setActiveMessageMenu] =
+  useState(null);
   const [tickets, setTickets] =
   useState([]);
 
@@ -122,6 +134,9 @@ async function loadMessages(
   ticketId = null
 )
 {
+  messageLoads.current++;
+  setLoadingMessages(true);
+
   try
   {
     let query =
@@ -169,9 +184,18 @@ await query.order(
       )
     );
   }
-  catch(error)
+    catch(error)
   {
     console.error(error);
+  }
+  finally
+  {
+    messageLoads.current--;
+
+    if (messageLoads.current === 0)
+    {
+      setLoadingMessages(false);
+    }
   }
 }
 
@@ -192,7 +216,7 @@ async function openTicketConversation(
     ticket
   );
 
-  await supabase
+  const { error } = await supabase
     .from("messages")
     .update({
       read:true
@@ -214,6 +238,15 @@ async function openTicketConversation(
       false
     );
 
+  if(error)
+  {
+    console.error(error);
+  }
+  else
+  {
+    refreshNotifications();
+  }
+
   await loadMessages(
     conversation.id,
     ticket.id
@@ -226,6 +259,9 @@ async function openTicketConversation(
 
 async function loadConversations()
 {
+  conversationLoads.current++;
+  setLoadingConversations(true);
+
   try
   {
     const {
@@ -341,9 +377,18 @@ async function loadConversations()
   )
 );
   }
-  catch(error)
+    catch(error)
   {
     console.error(error);
+  }
+  finally
+  {
+    conversationLoads.current--;
+
+    if (conversationLoads.current === 0)
+    {
+      setLoadingConversations(false);
+    }
   }
 }
 
@@ -756,13 +801,15 @@ function getConversationForTicket(
     <div className="admin-container">
       <div className="admin-main">
         <div className="dashboard-content">
+          <div className="inbox-page">
+            <div className="inbox-page-header"><h1 className="inbox-page-title">Inbox</h1></div>
           <div className="inbox-container">
             <div
   className={`inbox-sidebar ${
     selectedTicket ? "collapsed" : ""
   }`}
 >
-              <h2 className="inbox-title">Inbox</h2>
+              <div className="inbox-sidebar-head">
 
               <input
   className="inbox-search"
@@ -773,15 +820,34 @@ function getConversationForTicket(
   }
 />
 
+              </div>
               <div className="conversation-list">
-                {filteredConversations.map((c) => (
+
+  {loadingConversations &&
+    conversations.length === 0 && (
+      <div
+        className="conversation-empty inbox-loading"
+        role="status"
+      >
+        Loading conversations...
+      </div>
+  )}
+
+  {!loadingConversations &&
+    filteredConversations.length === 0 && (
+      <div className="conversation-empty">
+        No conversations found.
+      </div>
+  )}
+
+  {filteredConversations.map((c) => (
                   <div
   key={c.id}
   className={`conversation-item ${
     selectedConversation?.id === c.id
       ? "active"
       : ""
-  }`}
+  } ${c.unread > 0 ? "has-unread" : ""}`}
   onClick={async () =>
 {
   setSelectedConversation(c);
@@ -799,18 +865,19 @@ function getConversationForTicket(
   loadConversations();
 }}
 >
+                    <div className="avatar-wrap">
                     {
   c.avatar_url ? (
 
     <img
       src={c.avatar_url}
-      className="avatar"
+      className="avatar avatar-md"
       alt=""
     />
 
   ) : (
 
-    <div className="avatar avatar-placeholder">
+    <div className="avatar avatar-md avatar-placeholder">
 
       {c.name
         ?.charAt(0)
@@ -821,26 +888,20 @@ function getConversationForTicket(
   )
 }
 
+                    {c.unread > 0 && <span className="avatar-dot" />}
+                    </div>
                     <div className="conversation-info">
                       <div className="conversation-top">
-                        <span className="name">{c.name}</span>
-                        <span className="time">
-                          {formatConversationTime(c.time)}
-                          </span>
-                        <small
-                          style={{
-                          color:"#999"
-                        }}
-                        >
-                        {c.role}
-                        </small>
+                        <div className="conversation-name-group">
+                          <span className="name">{c.name}</span>
+                          <span className={`role-tag role-${c.role}`}>{c.role}</span>
+                        </div>
+                        <span className="time">{formatConversationTime(c.time)}</span>
                       </div>
-                      <p className="preview">{c.preview}</p>
-                      {c.unread > 0 && (
-  <span className="unread-badge">
-    {c.unread}
-  </span>
-)}
+                      <div className="conversation-bottom">
+                        <p className="preview">{c.preview}</p>
+                        {c.unread > 0 && <span className="unread-badge">{c.unread}</span>}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -852,8 +913,8 @@ function getConversationForTicket(
   {!selectedConversation ? (
 
     <div className="chat-empty">
-      Select a conversation
-      to view messages
+      <div className="chat-empty-icon">💬</div>
+      <p>Select a conversation to view messages</p>
     </div>
 
   ) : (
@@ -861,9 +922,10 @@ function getConversationForTicket(
     <>
 <div className="chat-header">
 
+  {selectedConversation.avatar_url ? <img className="avatar avatar-sm" src={selectedConversation.avatar_url} alt="" /> : <div className="avatar avatar-sm avatar-placeholder">{selectedConversation.name?.charAt(0)?.toUpperCase()}</div>}
   <div className="chat-header-main">
 
-    <h3>
+    <h3 className="chat-title">
 
       {
         selectedTicket
@@ -1020,6 +1082,22 @@ function getConversationForTicket(
 
 <div className="messages-area">
 
+  {loadingMessages && (
+    <div
+      className="messages-empty inbox-loading"
+      role="status"
+    >
+      Loading messages...
+    </div>
+  )}
+
+  {!loadingMessages &&
+    messages.length === 0 && (
+      <div className="messages-empty">
+        No messages yet. Say hi 👋
+      </div>
+  )}
+
   {messages.map(
     (msg, index) => {
 
@@ -1059,10 +1137,23 @@ function getConversationForTicket(
                   : "other"
               }`}
             >
+              <div className="message-text">
+                {msg.content}
+              </div>
+
+              <div className="message-meta">
+
+                {formatMessageTime(
+                  msg.created_at
+                )}
+
+
+              </div>
+            </div>
               <div className="message-action-wrap">
                 <button
                   type="button"
-                  className="message-action-trigger"
+                  className={`message-action-trigger ${activeMessageMenu === msg.id ? "open" : ""}`}
                   onClick={() =>
                     setActiveMessageMenu(
                       activeMessageMenu === msg.id
@@ -1108,19 +1199,6 @@ function getConversationForTicket(
                 )}
               </div>
 
-              <div className="message-text">
-                {msg.content}
-              </div>
-
-              <div className="message-meta">
-
-                {formatMessageTime(
-                  msg.created_at
-                )}
-
-
-              </div>
-            </div>
           </div>
 
         </div>
@@ -1148,7 +1226,7 @@ Tickets
 
 <span className="ticket-summary">
 
-{openTicketCount} Open â€¢ {closedTicketCount} Closed
+{openTicketCount} Open • {closedTicketCount} Closed
 
 </span>
 
@@ -1203,18 +1281,17 @@ filteredTickets.map(ticket => (
 
 <button
 key={ticket.id}
-className="ticket-item ticket-item-button"
+className={`ticket-item ${selectedTicket?.id === ticket.id ? "active" : ""}`}
 onClick={() =>
 openTicketConversation(ticket)
 }
 >
 
-<div className="ticket-item-main">
-
+<div className="ticket-item-top">
     <strong>
         {ticket.ticket_number || "Ticket"}
     </strong>
-
+</div>
     <p className="ticket-description">
         {ticket.subject || "No subject"}
     </p>
@@ -1228,8 +1305,6 @@ openTicketConversation(ticket)
         </span>
 
     </div>
-
-</div>
 
 </button>
 
@@ -1355,7 +1430,7 @@ selectedTicket?.id || null
 
     }}
   >
-    âž¤
+    ➤
   </button>
 
 </div>
@@ -1366,6 +1441,7 @@ selectedTicket?.id || null
 
 </div>
           </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1373,4 +1449,3 @@ selectedTicket?.id || null
 }
 
 export default Inbox;
-

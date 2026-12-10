@@ -11,6 +11,7 @@ import { expensesRoutes } from "./routes/expenses.js";
 import { dailyReportsRoutes } from "./routes/dailyReports.js";
 import { leaveRequestRoutes } from "./routes/leaveRequest.js";
 import { fileRoutes } from "./routes/files.js";
+import { odontogramRoutes } from "./routes/odontogram.js";
 
 export const app = new Elysia({
   prefix: "/api"
@@ -48,5 +49,6 @@ export const app = new Elysia({
 .use(expensesRoutes)
 .use(dailyReportsRoutes)
 .use(fileRoutes)
-.use(leaveRequestRoutes);
+.use(leaveRequestRoutes)
+.use(odontogramRoutes);
 
